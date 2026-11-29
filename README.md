@@ -4,7 +4,8 @@ A personal job finder for **remote DevOps / SRE / Platform / Cloud** roles that 
 
 - 🔎 Pulls jobs every 6 hours from RemoteOK, Remotive, Arbeitnow, Himalayas, Jobicy, We Work Remotely, Working Nomads and Hacker News "Who is hiring".
 - ✅ ⚠️ ❌ **Can they hire you?** Each job is checked against where you live, where you can work and your hours. That includes hidden "US-only" clauses in the description, the #1 reason remote applications get ignored.
-- 🎯 **Match score** (0–100) from your skills, title fit, seniority and freshness.
+- 🎯 **Match score** (0–100) from your skills, title fit, experience asked vs yours, and freshness.
+- 🎓 **Years of experience** read from each posting (English, French, German). If the posting doesn't say, it's estimated from the title and marked "est.".
 - 📋 **Tracker**: Saved → Applied → Interview → Offer / Rejected, with notes and ⏰ follow-up reminders after 7 days.
 - 📱 Installable app (PWA) that works offline. Sync between phone and laptop with export/import, or free auto-sync through a private GitHub Gist.
 - 📘 [GUIDE.md](GUIDE.md): the strategy for why remote applications get no reply and what to do about it.
@@ -34,7 +35,7 @@ GitHub Actions (free, every 6h)                GitHub Pages (free)
 
 Edit **[`config.yml`](config.yml)**. You can do it right in the GitHub web editor, even from your phone. Committing it triggers a new fetch automatically. The settings are:
 
-- `me`: home country, work authorization (`EU` expands to all EU/EEA countries), countries you'd live in, timezone range, level
+- `me`: home country, work authorization (`EU` expands to all EU/EEA countries), countries you'd live in, timezone range, level, `years_experience`
 - `skills`: your stack with weights. Make it match your CV.
 - `title_include` / `title_exclude`: which job titles count
 - `max_age_days`, `min_salary`

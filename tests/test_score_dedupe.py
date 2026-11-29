@@ -88,3 +88,12 @@ def test_kept_old_jobs_are_reclassified_with_current_rules():
     old["jobs"][0]["first_seen"] = NOW.isoformat()
     merged = merge_history([], old, CFG, NOW + timedelta(hours=6))
     assert merged[0]["where"] == "must_move" and "Germany" in merged[0]["elig_reason"]
+
+
+def test_experience_fit_ranks_reachable_jobs_higher():
+    cfg = {**CFG, "me": {**CFG["me"], "years_experience": 2}}
+    near = mk(title="DevOps Engineer", desc="2+ years of experience with Kubernetes")
+    far = mk(title="DevOps Engineer", company="Other", desc="8+ years of experience with Kubernetes")
+    out = {j["description"][:2]: j for j in process([near, far], cfg, NOW)}
+    assert out["2+"]["experience"]["label"] == "2+ yrs"
+    assert out["2+"]["score"] >= out["8+"]["score"] + 15
