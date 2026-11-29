@@ -173,3 +173,11 @@ def test_francetravail_login_falls_back_and_reports(monkeypatch):
     class H2: s = S2()
     with pytest.raises(RuntimeError, match="invalid_client"):
         francetravail.fetch(H2())
+
+
+def test_credential_shape_never_leaks_values():
+    cid, sec = "PAR_myapp_" + "a" * 64, "b" * 64
+    out = francetravail.credential_shape(cid, sec)
+    assert cid not in out and sec not in out and "starts with PAR_: True" in out and "64 chars (hex)" in out
+    assert "SWAPPED" in francetravail.credential_shape(sec, cid)
+    assert "whitespace" in francetravail.credential_shape("PAR_x y", sec)

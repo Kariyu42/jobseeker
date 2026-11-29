@@ -46,16 +46,38 @@ def parse(data) -> list[dict]:
     return out
 
 
+def credential_shape(cid: str, secret: str) -> str:
+    """Describe the secrets' format WITHOUT revealing them (run logs of a public repo are public)."""
+    def shape(v):
+        kinds = []
+        if re.fullmatch(r"[0-9a-f]+", v):
+            kinds.append("hex")
+        if any(c.isspace() for c in v):
+            kinds.append("contains whitespace!")
+        if any(c in "\"'" for c in v):
+            kinds.append("contains quotes!")
+        return f"{len(v)} chars" + (f" ({', '.join(kinds)})" if kinds else "")
+    hint = ""
+    if not cid.startswith("PAR_") and secret.startswith("PAR_"):
+        hint = " -> looks SWAPPED: FT_CLIENT_ID should be the value starting with PAR_"
+    elif not cid.startswith("PAR_"):
+        hint = " -> client ID usually starts with PAR_"
+    return f"client id {shape(cid)}, starts with PAR_: {cid.startswith('PAR_')}; secret {shape(secret)}{hint}"
+
+
 def fetch(http) -> list[dict]:
     cid, secret = os.environ.get("FT_CLIENT_ID"), os.environ.get("FT_CLIENT_SECRET")
     if not cid or not secret:
         log.info("francetravail: not configured (add FT_CLIENT_ID / FT_CLIENT_SECRET secrets)")
         return []
+    cid, secret = cid.strip().strip('"\''), secret.strip().strip('"\'')
+    log.info("francetravail: %s", credential_shape(cid, secret))
     token = None
     errors = []
-    for scope in ("api_offresdemploiv2 o2dsoffre", "api_offresdemploiv2"):
-        tok = http.s.post(TOKEN_URL, data={"grant_type": "client_credentials", "client_id": cid.strip(),
-                                           "client_secret": secret.strip(), "scope": scope}, timeout=30)
+    for scope in ("api_offresdemploiv2 o2dsoffre", "api_offresdemploiv2",
+                  f"api_offresdemploiv2 o2dsoffre application_{cid}"):
+        tok = http.s.post(TOKEN_URL, data={"grant_type": "client_credentials", "client_id": cid,
+                                           "client_secret": secret, "scope": scope}, timeout=30)
         if tok.ok:
             token = tok.json()["access_token"]
             break
