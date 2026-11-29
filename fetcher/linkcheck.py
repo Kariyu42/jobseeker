@@ -53,6 +53,9 @@ def _probe(session, url: str):
 def check_links(items: list[dict], now: datetime, max_checks: int = 300, probe=None) -> dict:
     """Update items in place (closed, link_checked_at). Returns a summary."""
     session = requests.Session()
+    adapter = requests.adapters.HTTPAdapter(pool_connections=32, pool_maxsize=16)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
     session.headers["User-Agent"] = "Mozilla/5.0 (compatible; jobseeker/1.0; link check)"
     probe = probe or (lambda url: _probe(session, url))
     day_ago = (now - timedelta(hours=24)).isoformat()
@@ -73,8 +76,7 @@ def check_links(items: list[dict], now: datetime, max_checks: int = 300, probe=N
                 j["closed"] = True
                 closed += 1
             if v == "unknown":
-                unknown += 1
-            else:
-                j["link_checked_at"] = now.isoformat()
+                unknown += 1  # blocked/timeout: try again tomorrow, never hide
+            j["link_checked_at"] = now.isoformat()
     log.info("link check: %d checked, %d closed, %d unknown", len(due), closed, unknown)
     return {"checked": len(due), "closed": closed, "unknown": unknown}
