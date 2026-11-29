@@ -148,18 +148,19 @@ def enrich_mission(m: dict, cfg: dict, now: datetime) -> bool:
     """Fill mission fields in place. False if it's not a relevant mission."""
     text = m.get("_fulltext") or m.get("description", "")
     from_board = m["source"] not in REPLY_HOW
+    for k in ("category", "budget", "quick_win"):  # always re-evaluate with today's rules
+        m.pop(k, None)
     if excluded(m["title"], cfg):
         return False
-    cat = m.get("category") or categorize(m["title"], text, cfg)
+    cat = categorize(m["title"], text, cfg)
     if not cat:
         if not from_board:
             return False
         cat = "infra"  # contract roles from the DevOps job boards
     m["kind"] = "mission"
     m["category"] = cat
-    if "budget" not in m or m["budget"] is None:
-        m["budget"] = parse_budget(m["title"] + " " + text) or (
-            {"label": m["salary"], "eur_max": None, "hourly": False, "currency": ""} if m.get("salary") else None)
+    m["budget"] = parse_budget(m["title"] + " " + text) or (
+        {"label": m["salary"], "eur_max": None, "hourly": False, "currency": ""} if m.get("salary") else None)
     b = m["budget"] or {}
     floor = cfg.get("missions", {}).get("min_budget_eur", 50)
     if not from_board and b.get("eur_max") is not None and not b.get("hourly") and b["eur_max"] < floor:

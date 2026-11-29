@@ -130,3 +130,19 @@ def test_home_country_clients_get_a_bonus():
     fr, ww = mk("Migration de site internet", "Budget : Moins de 500 €"), mk("Migration de site internet ", "Budget : Moins de 500 €", source="freelancer")
     enrich_mission(fr, cfg, NOW); enrich_mission(ww, cfg, NOW)
     assert fr["client_country"] == "France" and fr["score"] == ww["score"] + 8
+
+
+def test_old_labels_are_re_evaluated():
+    m = mk("Build Mac US Stock Trading Bot", "deploy on AWS")
+    m.update({"category": "infra", "quick_win": True, "budget": {"label": "$30", "eur_max": 28, "hourly": False}})
+    assert not enrich_mission(m, CFG, NOW)
+
+
+def test_hn_picks_newest_thread_and_broad_match():
+    hits = {"hits": [
+        {"title": "Ask HN: Freelancer? Seeking freelancer? (October 2025)", "objectID": "old", "created_at_i": 1},
+        {"title": "Ask HN: Freelancer? Seeking freelancer? (November 2026)", "objectID": "new", "created_at_i": 9}]}
+    assert hn_freelance.latest_thread_id(hits) == "new"
+    data = {"children": [{"id": 7, "author": "x", "created_at_i": 1764000000,
+                          "text": "Acme (YC) | Remote | We are looking for a freelancer to set up Terraform on AWS<p>..."}]}
+    assert len(hn_freelance.parse_thread(data)) == 1
