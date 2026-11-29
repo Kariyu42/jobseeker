@@ -1,5 +1,5 @@
 // App shell cached for offline use; jobs.json is network-first so it's always fresh when online.
-const CACHE = "jobseeker-v2";
+const CACHE = "jobseeker-v3";
 const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.json", "icon.svg", "icon-192.png", "icon-512.png", "countries.json"];
 
 self.addEventListener("install", (e) => {

@@ -55,10 +55,20 @@ def score(job: dict, cfg: dict, now: datetime | None = None) -> tuple[int, list[
     else:
         pts += 7
 
-    # 10 pts: seniority fit
-    want = LEVELS.get(str(cfg.get("me", {}).get("level", "mid")).lower(), 1)
-    diff = abs(job_level(job["title"]) - want)
-    pts += {0: 10, 1: 5}.get(diff, 0)
+    # 10 pts: experience fit (years asked vs yours); falls back to title seniority
+    me = cfg.get("me", {})
+    mine = me.get("years_experience")
+    exp = job.get("experience")
+    if mine is not None and exp:
+        gap = exp["min"] - float(mine)
+        effect = 10 if gap <= 0 else 8 if gap <= 1 else 5 if gap <= 2 else 2 if gap <= 3 else -10
+        if exp.get("source") == "estimated":  # a guess from the title: count it half
+            effect = round(effect / 2) + 3
+        pts += effect
+    else:
+        want = LEVELS.get(str(me.get("level", "mid")).lower(), 1)
+        diff = abs(job_level(job["title"]) - want)
+        pts += {0: 10, 1: 5}.get(diff, 0)
 
     # 15 pts: freshness (applying early is the #1 response-rate lever)
     age = age_days(job, now)

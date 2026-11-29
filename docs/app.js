@@ -18,7 +18,7 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
   let store = load(KEY, { v: 1, items: {} });
-  let prefs = Object.assign({ elig: "eligible", sort: "score", age: "0", source: "", minScore: 0, hideTracked: true, newOnly: false, includeMove: true, theme: "" }, load(PREF_KEY, {}));
+  let prefs = Object.assign({ elig: "eligible", sort: "score", age: "0", source: "", minScore: 0, hideTracked: true, newOnly: false, includeMove: true, exp: "any", whereOnly: "", theme: "" }, load(PREF_KEY, {}));
   let sync = load(SYNC_KEY, { token: "", gistId: "", last: "" });
   const lastVisit = load(SEEN_KEY, null);
   let data = { jobs: [] };
@@ -108,6 +108,10 @@
     $("#minScore").value = prefs.minScore; $("#minScoreOut").textContent = prefs.minScore;
     $("#hideTracked").checked = prefs.hideTracked; $("#newOnly").checked = prefs.newOnly;
     $("#includeMove").checked = prefs.includeMove;
+    $$(".pills button").forEach(b => {
+      b.classList.toggle("on", b.dataset.exp === prefs.exp);
+      b.addEventListener("click", () => { prefs.exp = b.dataset.exp; $$(".pills button").forEach(x => x.classList.toggle("on", x === b)); changed(); });
+    });
     $("#includeMove").onchange = e => { prefs.includeMove = e.target.checked; changed(); };
     $("#sort").onchange = e => { prefs.sort = e.target.value; changed(); };
     $("#age").onchange = e => { prefs.age = e.target.value; changed(); };
@@ -128,6 +132,11 @@
       if (prefs.elig === "eligible" && j.eligibility !== "eligible") return false;
       if (prefs.elig === "unclear" && j.eligibility === "not_eligible") return false;
       if (!prefs.includeMove && j.where === "must_move") return false;
+      if (prefs.whereOnly && j.where !== prefs.whereOnly) return false;
+      if (prefs.exp !== "any" && j.experience) {
+        const cap = prefs.exp === "reach" ? myYears() + 1 : +prefs.exp;
+        if (j.experience.min > cap) return false;
+      }
       if (j.score < prefs.minScore) return false;
       if (prefs.source && !(j.sources || [j.source]).includes(prefs.source)) return false;
       if (maxAge && (days(j.posted_at || j.first_seen) ?? 0) > maxAge) return false;
@@ -150,19 +159,35 @@
   const ELIG_ICON = { eligible: "✅", unclear: "⚠️", not_eligible: "❌" };
   let renderLimit = 60;
 
+  const myYears = () => +((data.profile && data.profile.years_experience) ?? 2);
+  function hue(str) { let h = 0; for (const ch of str || "?") h = (h * 31 + ch.charCodeAt(0)) % 360; return h; }
+  function expClass(x) {
+    const gap = x.min - myYears();
+    return (gap <= 1 ? "reach" : gap <= 3 ? "stretch" : "far") + (x.source === "estimated" ? " est" : "");
+  }
+
   function jobCard(j) {
     const c = $("#tpl-job").content.firstElementChild.cloneNode(true);
     if (j.active === false) c.classList.add("inactive");
-    const sc = $(".score", c); sc.textContent = j.score;
-    sc.classList.add(j.score >= 70 ? "hi" : j.score >= 45 ? "mid" : "lo");
+    const av = $(".avatar", c);
+    av.textContent = (j.company || "?").trim().charAt(0).toUpperCase();
+    av.style.setProperty("--h", hue(j.company));
+    const ring = $(".ring", c);
+    ring.style.setProperty("--p", j.score);
+    ring.classList.add(j.score >= 70 ? "hi" : j.score >= 45 ? "mid" : "lo");
+    $(".ring span", c).textContent = j.score;
     const a = $(".title", c); a.textContent = j.title; a.href = safeUrl(j.url);
-    $(".meta", c).textContent = [j.company, ago(j.posted_at || j.first_seen), (j.sources || [j.source]).join(" + ")].join(" · ");
+    const meta = $(".meta", c);
+    meta.textContent = [j.company, ago(j.posted_at || j.first_seen), (j.sources || [j.source]).join(" + ")].join(" · ");
+    if (isNew(j)) meta.append(el("span", { class: "new" }, "NEW"));
+    if (j.active === false) meta.append(" · ", el("span", { class: "gone" }, "no longer listed"));
+
     const e = $(".elig", c); e.classList.add(j.eligibility);
     if (j.where === "must_move") e.classList.add("move");
     const showLoc = j.location && !(j.elig_reason || "").toLowerCase().includes(j.location.toLowerCase());
     const icon = j.where === "must_move" ? "🧳" : (ELIG_ICON[j.eligibility] || "");
-    e.textContent = `${icon} ${j.elig_reason || ""}${showLoc ? " — " + j.location.slice(0, 80) : ""}`;
-    e.append(el("span", { class: "more-hint" }, " · what this means ▾"));
+    e.textContent = `${icon} ${j.elig_reason || ""}${showLoc ? " — " + j.location.slice(0, 70) : ""}`;
+    e.append(el("span", { class: "more-hint" }, "· what this means ▾"));
     const panel = $(".rules", c);
     e.onclick = () => {
       const open = panel.hidden;
@@ -170,10 +195,16 @@
       panel.hidden = !open;
       e.setAttribute("aria-expanded", String(open));
     };
+    if (j.experience) {
+      const x = $(".exp", c);
+      x.hidden = false;
+      x.className = "exp " + expClass(j.experience);
+      const est = j.experience.source === "estimated";
+      x.textContent = `🎓 ${j.experience.label}${est ? " est." : " experience"}`;
+      x.title = est ? "Not stated in the posting: estimated from the job title" : "Years of experience asked in the posting";
+    }
+    if (j.salary) { const sl = $(".sal", c); sl.hidden = false; sl.textContent = "💶 " + j.salary; }
     const chips = $(".chips", c);
-    if (isNew(j)) chips.append(el("span", { class: "chip new" }, "NEW"));
-    if (j.active === false) chips.append(el("span", { class: "chip warn" }, "no longer listed"));
-    if (j.salary) chips.append(el("span", { class: "chip money" }, j.salary));
     if (j.contractor) chips.append(el("span", { class: "chip" }, "contractor/EOR ok"));
     for (const s of (j.skills || []).slice(0, 8)) chips.append(el("span", { class: "chip skill" }, s));
     $(".desc", c).textContent = j.description || "No description.";
@@ -188,20 +219,36 @@
     return c;
   }
 
+  function renderStats() {
+    const wc = data.where_counts || {};
+    const home = (data.profile && data.profile.home_country) || "home";
+    const fresh = data.jobs.filter(j => isNew(j) && j.eligibility !== "not_eligible").length;
+    const tile = (cls, n, label, on, click) => el("button", { class: `stat ${cls}${on ? " on" : ""}`, onclick: click, "aria-pressed": String(on) },
+      el("b", {}, String(n ?? "–")), el("span", {}, label));
+    $("#stats").replaceChildren(
+      tile("home", wc.from_home, `✅ from ${home}`, prefs.whereOnly === "from_home", () => { prefs.whereOnly = prefs.whereOnly === "from_home" ? "" : "from_home"; changed(); }),
+      tile("move", wc.must_move, "🧳 if you move", prefs.whereOnly === "must_move", () => { prefs.whereOnly = prefs.whereOnly === "must_move" ? "" : "must_move"; changed(); }),
+      tile("fresh", fresh, "✨ new for you", prefs.newOnly, () => { prefs.newOnly = !prefs.newOnly; $("#newOnly").checked = prefs.newOnly; changed(); }));
+  }
+
+  const emptyBox = (title, text) => el("div", { class: "empty" }, el("b", {}, title), text);
+
   function renderJobs() {
+    renderStats();
     const list = filtered();
     const box = $("#jobs"); box.replaceChildren();
     const total = data.jobs.length;
     const wc = data.where_counts;
     const home = (data.profile && data.profile.home_country) || "home";
-    $("#count").textContent = `${list.length} of ${total} jobs` + (wc
-      ? ` · ✅ ${wc.from_home} from ${home} · 🧳 ${wc.must_move} if you move · ⚠️ ${data.counts.unclear} unclear · ❌ ${wc.not_allowed} can't`
-      : data.counts ? ` · ✅ ${data.counts.eligible} can hire you · ⚠️ ${data.counts.unclear} unclear · ❌ ${data.counts.not_eligible} can't` : "");
+    $("#count").textContent = `Showing ${list.length} of ${total} jobs` + (wc
+      ? ` · ⚠️ ${data.counts.unclear} unclear · ❌ ${wc.not_allowed} can't hire you from ${home}`
+      : "");
     if (!total) {
-      box.append(el("div", { class: "empty" }, data.generated_at ? "No jobs matched your config yet." : "No jobs fetched yet. Run the “Fetch jobs” workflow on GitHub (Actions tab), or wait for the next scheduled run."));
+      box.append(data.generated_at ? emptyBox("No jobs yet", "No jobs matched your config yet.")
+        : emptyBox("No jobs fetched yet", "Run the “Fetch jobs” workflow on GitHub (Actions tab), or wait for the next scheduled run."));
       return;
     }
-    if (!list.length) { box.append(el("div", { class: "empty" }, "Nothing matches these filters. Try “+ Unclear” or lower the min match.")); return; }
+    if (!list.length) { box.append(emptyBox("Nothing matches these filters", "Try “+ Unclear”, a wider experience range, or clear the summary tiles above.")); return; }
     const frag = document.createDocumentFragment();
     list.slice(0, renderLimit).forEach(j => frag.append(jobCard(j)));
     box.append(frag);
@@ -288,12 +335,12 @@
     const pipe = $("#pipeline"); pipe.replaceChildren();
     for (const s of STATUSES) {
       const n = items.filter(([, it]) => it.status === s).length;
-      pipe.append(el("button", { class: trackerFilter === s ? "on" : "", onclick: () => { trackerFilter = trackerFilter === s ? "" : s; renderTracker(); } }, el("b", {}, String(n)), LABEL[s]));
+      pipe.append(el("button", { class: trackerFilter === s ? "on" : "", "data-s": s, onclick: () => { trackerFilter = trackerFilter === s ? "" : s; renderTracker(); } }, el("b", {}, String(n)), LABEL[s]));
     }
     const box = $("#tracker"); box.replaceChildren();
     const shown = items.filter(([, it]) => !trackerFilter || it.status === trackerFilter)
       .sort(([, a], [, b]) => (needsFollowUp(b) - needsFollowUp(a)) || (b.updated_at || "").localeCompare(a.updated_at || ""));
-    if (!shown.length) { box.append(el("div", { class: "empty" }, "Nothing here yet. Save or mark jobs as applied from the Jobs tab.")); return; }
+    if (!shown.length) { box.append(emptyBox("Nothing here yet", "Save ☆ or mark jobs as applied ✓ from the Jobs tab.")); return; }
     const byId = Object.fromEntries(data.jobs.map(j => [j.id, j]));
     for (const [id, it] of shown) {
       const j = byId[id] || it.job || {};
@@ -326,7 +373,7 @@
     $("#profile").replaceChildren(el("table", {}, ...[
       ["Lives in", p.home_country], ["Can work in", (p.work_authorization || []).join(", ")],
       ["Would live in", (p.would_live_in || []).join(", ")],
-      ["Hours", p.timezone_min != null ? `UTC${fmtOff(p.timezone_min)} … UTC${fmtOff(p.timezone_max)}` : ""], ["Level", p.level],
+      ["Hours", p.timezone_min != null ? `UTC${fmtOff(p.timezone_min)} … UTC${fmtOff(p.timezone_max)}` : ""], ["Level", p.level], ["Experience", p.years_experience != null ? `${p.years_experience} years` : ""],
     ].map(([k, v]) => el("tr", {}, el("th", {}, k), el("td", {}, v || "—")))));
     const rows = Object.entries(data.sources || {}).map(([n, s]) =>
       el("tr", {}, el("td", {}, n), el("td", {}, `${s.kept} kept / ${s.raw} fetched`), el("td", { class: s.error ? "err" : "" }, s.error ? "failed" : "ok")));

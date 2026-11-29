@@ -17,7 +17,11 @@ me:
   timezone_min: -1
   timezone_max: 4
   # junior | mid | senior | lead
-  level: mid
+  level: junior
+  # Professional experience in years: 6-month internship + 15-month apprenticeship
+  # (alternance) ≈ 1.75 → 2. The years at 42 school are listed as projects on the CV,
+  # not counted here. Jobs asking up to ~3 years are treated as within reach.
+  years_experience: 2
   # Treat "remote within EU but you must be an employee in country X" as unclear
   # rather than eligible? (false = more results, true = stricter)
   strict_country: false

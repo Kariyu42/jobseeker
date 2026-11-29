@@ -20,6 +20,7 @@ import yaml
 
 from . import sources
 from .dedupe import dedupe
+from .experience import extract as extract_experience
 from .location import classify
 from .normalize import salary_max
 from .score import age_days, score
@@ -103,6 +104,9 @@ def enrich(j: dict, cfg: dict, now: datetime) -> bool:
             "where": loc["where"],
             "where_countries": loc["where_countries"],
         })
+        full = j.get("_fulltext")
+        if full or not j.get("experience"):  # kept old jobs keep what was read from their full text
+            j["experience"] = extract_experience(full or j.get("description", ""), j["title"], j.get("tags", []))
         j["score"], j["skills"] = score(j, cfg, now)
         return True
     except Exception as e:
@@ -179,7 +183,7 @@ def run(only: list[str] | None = None, out_path: Path = OUT) -> dict:
         "generated_at": now.isoformat(),
         "previous_run": previous.get("generated_at"),
         "profile": {k: cfg["me"].get(k) for k in ("home_country", "work_authorization", "would_live_in",
-                                                  "timezone_min", "timezone_max", "level")},
+                                                  "timezone_min", "timezone_max", "level", "years_experience")},
         "sources": per_source,
         "counts": {e: sum(j["eligibility"] == e for j in jobs) for e in ("eligible", "unclear", "not_eligible")},
         "where_counts": {w: sum(j.get("where") == w for j in jobs)
