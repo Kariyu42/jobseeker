@@ -51,11 +51,23 @@ def fetch(http) -> list[dict]:
     if not cid or not secret:
         log.info("francetravail: not configured (add FT_CLIENT_ID / FT_CLIENT_SECRET secrets)")
         return []
-    tok = http.s.post(TOKEN_URL, data={"grant_type": "client_credentials", "client_id": cid,
-                                       "client_secret": secret, "scope": "api_offresdemploiv2 o2dsoffre"},
-                      timeout=30)
-    tok.raise_for_status()
-    headers = {"Authorization": f"Bearer {tok.json()['access_token']}", "Accept": "application/json"}
+    token = None
+    errors = []
+    for scope in ("api_offresdemploiv2 o2dsoffre", "api_offresdemploiv2"):
+        tok = http.s.post(TOKEN_URL, data={"grant_type": "client_credentials", "client_id": cid.strip(),
+                                           "client_secret": secret.strip(), "scope": scope}, timeout=30)
+        if tok.ok:
+            token = tok.json()["access_token"]
+            break
+        try:  # OAuth errors are like {"error": "invalid_scope", "error_description": "..."}; no secrets inside
+            body = tok.json()
+            errors.append(f"{tok.status_code} {body.get('error')}: {body.get('error_description', '')}"[:160])
+        except ValueError:
+            errors.append(f"{tok.status_code}")
+    if not token:
+        raise RuntimeError("France Travail login refused: " + " | ".join(errors) +
+                           " (check the app is subscribed to 'API Offres d'emploi v2' and the secrets have no extra spaces)")
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
     out = []
     for kw in KEYWORDS:
         r = http.s.get(SEARCH_URL, params={"motsCles": kw, "publieeDepuis": 7, "range": "0-149"},
