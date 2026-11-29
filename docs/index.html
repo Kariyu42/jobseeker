@@ -34,6 +34,7 @@
 
   <nav class="tabs" aria-label="Sections">
     <button data-view="jobs" class="on"><span aria-hidden="true">🔎</span>Jobs</button>
+    <button data-view="missions"><span aria-hidden="true">💼</span>Missions</button>
     <button data-view="tracker"><span aria-hidden="true">📋</span>Tracker <b id="trkBadge" class="badge" hidden></b></button>
     <button data-view="countries"><span aria-hidden="true">🌍</span>Countries</button>
     <button data-view="settings"><span aria-hidden="true">⚙️</span>Settings</button>
@@ -49,12 +50,12 @@
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4"/></svg>
           <input id="q" type="search" placeholder="Search title, company, skill…" aria-label="Search">
         </label>
-        <div class="seg" role="radiogroup" aria-label="Who can hire you">
+        <div class="seg" id="eligSeg" role="radiogroup" aria-label="Who can hire you">
           <button data-elig="eligible" class="on">✅ Can hire me</button>
           <button data-elig="unclear">+ ⚠️ Unclear</button>
           <button data-elig="all">All</button>
         </div>
-        <div class="pills" role="radiogroup" aria-label="Experience asked">
+        <div class="pills" id="expPills" role="radiogroup" aria-label="Experience asked">
           <span class="pills-label">🎓 Experience</span>
           <button data-exp="any" class="on">Any</button>
           <button data-exp="reach">Within reach</button>
@@ -93,6 +94,39 @@
         <div class="card skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="card skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
       </div>
+    </section>
+
+    <!-- MISSIONS -->
+    <section id="view-missions" class="view" aria-label="Freelance missions">
+      <a class="banner" id="incomeLink" href="#" target="_blank" rel="noopener">
+        <span aria-hidden="true">💡</span>
+        <span><b>First freelance income, fast</b><br><span class="muted small">How to get paid legally (free micro-entreprise), what small packages to offer, and how to win your first clients.</span></span>
+        <span aria-hidden="true" class="muted">↗</span>
+      </a>
+      <div id="mstats" class="stats" aria-label="Missions summary"></div>
+      <div class="toolbar">
+        <label class="search">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4"/></svg>
+          <input id="mq" type="search" placeholder="Search missions: wordpress, serveur, docker…" aria-label="Search missions">
+        </label>
+        <div class="seg" id="catSeg" role="radiogroup" aria-label="Category">
+          <button data-cat="all" class="on">All</button>
+          <button data-cat="infra">🛠 Infra & cloud</button>
+          <button data-cat="website">🌐 Websites</button>
+        </div>
+        <div class="pills" id="magePills" role="radiogroup" aria-label="Posted">
+          <span class="pills-label">🕒 Posted</span>
+          <button data-mage="0" class="on">Any</button>
+          <button data-mage="1">24 h</button>
+          <button data-mage="3">3 days</button>
+          <button data-mage="7">7 days</button>
+        </div>
+        <div class="row">
+          <label class="select-pill">Platform <select id="mplatform"><option value="">All</option></select></label>
+        </div>
+      </div>
+      <p id="mcount" class="muted small count"></p>
+      <div id="missions" class="grid"></div>
     </section>
 
     <!-- TRACKER -->
@@ -167,35 +201,38 @@
     </section>
   </main>
 
-  <template id="tpl-job">
-    <article class="card job">
-      <div class="card-top">
+  <template id="tpl-card">
+    <article class="card tile" tabindex="0">
+      <div class="band">
         <div class="avatar" aria-hidden="true"></div>
         <div class="grow">
-          <h3><a class="title" target="_blank" rel="noopener"></a></h3>
-          <p class="meta"></p>
+          <p class="co"></p>
+          <p class="when"></p>
         </div>
         <div class="ring" title="Match score"><span></span></div>
       </div>
-      <div class="badges">
-        <button type="button" class="elig" aria-expanded="false"></button>
-        <span class="exp" hidden></span>
-        <span class="sal" hidden></span>
+      <div class="body">
+        <h3 class="title"></h3>
+        <div class="badges"></div>
       </div>
-      <div class="rules" hidden></div>
-      <div class="chips"></div>
-      <details class="desc-wrap">
-        <summary>Description</summary>
-        <p class="desc"></p>
-      </details>
-      <div class="actions">
-        <a class="btn primary open" target="_blank" rel="noopener">Apply ↗</a>
-        <button class="btn ghost save">☆ Save</button>
-        <button class="btn ghost apply">✓ Applied</button>
-        <button class="btn ghost hide" title="Not interested" aria-label="Not interested">✕</button>
+      <div class="foot">
+        <span class="src"></span>
+        <button type="button" class="save-mini" aria-label="Save">☆</button>
       </div>
     </article>
   </template>
+
+  <!-- Detail page (job or mission) -->
+  <div id="detail" class="detail" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+      <div class="dtop">
+        <button type="button" class="icon-btn" id="dClose" aria-label="Close">←</button>
+        <span class="muted small" id="dKind"></span>
+      </div>
+      <div id="dBody"></div>
+      <div class="dbar" id="dBar"></div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>

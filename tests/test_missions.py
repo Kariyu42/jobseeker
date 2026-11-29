@@ -1,0 +1,95 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from fetcher.missions import categorize, enrich_mission, parse_budget, process_missions
+from fetcher.normalize import job
+from fetcher.sources import codeur, freelancer, hn_freelance
+
+NOW = datetime(2026, 11, 29, tzinfo=timezone.utc)
+CFG = {"skills": {"docker": 2, "aws": 2, "linux": 2, "wordpress": 1}}
+
+
+@pytest.mark.parametrize("text,label,eur,hourly", [
+    ("Budget : 500 € à 1 000 €", "€500–€1 000", 1000, False),
+    ("Budget : Moins de 500 €", "< €500", 500, False),
+    ("Budget : 1 000 € à 10 000 €", "€1 000–€10 000", 10000, False),
+    ("Need help (Budget: $30 - $250 USD, Jobs: Linux)", "$30–$250", 230, False),
+    ("Budget: $15 - $25 USD / hour", "$15–$25/h", 23, True),
+    ("Budget: €8 - €30 EUR", "€8–€30", 30, False),
+    ("Budget: ₹600 - ₹1500 INR", "₹600–₹1 500", 16, False),
+])
+def test_parse_budget(text, label, eur, hourly):
+    b = parse_budget(text)
+    assert b["label"] == label and b["eur_max"] == eur and b["hourly"] == hourly
+
+
+def test_no_budget():
+    assert parse_budget("We need a DevOps person for 3 months") is None
+
+
+def test_categories():
+    assert categorize("Migration serveur OVH vers Scaleway", "", CFG) == "infra"
+    assert categorize("Création site vitrine WordPress", "", CFG) == "website"
+    assert categorize("Logo pour boulangerie", "", CFG) is None
+
+
+def mk(title, desc="", source="codeur", days=1):
+    return job(source=source, key=title, title=title, company="c", url="https://x/" + title,
+               posted_at=(NOW - timedelta(days=days)).isoformat(), description=desc, location="France")
+
+
+def test_enrich_and_quick_win():
+    m = mk("Corriger erreur SSL sur mon site WordPress", "Budget : Moins de 500 €")
+    assert enrich_mission(m, CFG, NOW)
+    assert m["category"] == "infra" and m["quick_win"]  # SSL fix = infra work, even on WordPress and m["budget"]["label"] == "< €500"
+    assert "subscription" in m["reply_how"] and m["client_country"] == "France"
+    big = mk("Plateforme SaaS complète sur AWS avec Kubernetes", "Budget : 10 000 € à 30 000 €")
+    assert enrich_mission(big, CFG, NOW) and not big["quick_win"] and big["category"] == "infra"
+
+
+def test_irrelevant_and_excluded_dropped():
+    assert not enrich_mission(mk("Logo moderne pour restaurant", "site web"), CFG, NOW)
+    assert not enrich_mission(mk("Rédaction d'articles de blog"), CFG, NOW)
+
+
+def test_board_contract_roles_become_infra_missions():
+    j = mk("DevOps Engineer (contract)", source="remotive")
+    j["job_type"] = "contract"
+    assert enrich_mission(j, CFG, NOW) and j["category"] == "infra" and not j["quick_win"]
+    assert "job board" in j["reply_how"]
+
+
+def test_freshness_drives_score_and_age_limit():
+    fresh, old = mk("Installer Docker sur VPS", days=0), mk("Installer Docker sur VPS ", days=10)
+    out = process_missions([fresh, old, mk("Installer Docker", days=30)], CFG, NOW)
+    assert len(out) == 2 and out[0]["score"] > out[1]["score"]
+
+
+RSS = """<?xml version="1.0"?><rss><channel>
+<item><title>{t}</title><link>https://example.com/p/1</link><guid>https://example.com/p/1</guid>
+<description>{d}</description><pubDate>Fri, 27 Nov 2026 10:00:00 +0000</pubDate><category>Linux</category></item>
+</channel></rss>"""
+
+
+def test_codeur_parser():
+    (j,) = codeur.parse(RSS.format(t="Migration serveur", d="&lt;p&gt;Budget : 500 € à 1 000 €&lt;/p&gt;"))
+    assert j["source"] == "codeur" and j["location"] == "France" and "500" in j["description"]
+
+
+def test_freelancer_parser_strips_repost_counter():
+    (j,) = freelancer.parse(RSS.format(t="Fix my AWS EC2 -- 2", d="Help (Budget: $30 - $250 USD, Jobs: AWS)"))
+    assert j["title"] == "Fix my AWS EC2" and j["location"] == "Worldwide"
+
+
+def test_hn_freelance_parser():
+    assert hn_freelance.latest_thread_id({"hits": [
+        {"title": "Ask HN: Who is hiring? (November 2026)", "objectID": "1"},
+        {"title": "Ask HN: Freelancer? Seeking freelancer? (November 2026)", "objectID": "2"}]}) == "2"
+    data = {"children": [
+        {"id": 5, "author": "acme", "created_at_i": 1764000000,
+         "text": "SEEKING FREELANCER | Remote | DevOps to set up CI/CD on AWS<p>Email me.</p>"},
+        {"id": 6, "author": "bob", "created_at_i": 1764000000, "text": "SEEKING WORK | Paris | Go dev"},
+    ]}
+    (j,) = hn_freelance.parse_thread(data)
+    assert j["title"] == "DevOps to set up CI/CD on AWS" and j["location"] == "Remote"

@@ -8,6 +8,8 @@ A personal job finder for **remote DevOps / SRE / Platform / Cloud** roles that 
 - 🎓 **Years of experience** read from each posting (English, French, German). If the posting doesn't say, it's estimated from the title and marked "est.".
 - 📋 **Tracker**: Saved → Applied → Interview → Offer / Rejected, with notes and ⏰ follow-up reminders after 7 days.
 - 📱 Installable app (PWA) that works offline. Sync between phone and laptop with export/import, or free auto-sync through a private GitHub Gist.
+- 💼 **Freelance missions** for fast first income: Codeur.com (France), Freelancer.com, Hacker News "Seeking freelancer", plus contract roles. Each shows budget, a ⚡ quick-win flag and a ready-to-send reply template.
+- 👆 Compact cards; tap one for a full detail page (where you can live, experience, salary or budget, description, how to reply).
 - 📘 [GUIDE.md](GUIDE.md): the strategy for why remote applications get no reply and what to do about it.
 
 ## How it works

@@ -2,8 +2,16 @@
 import json
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from fetcher import main, sources
 from fetcher.normalize import job
+
+
+@pytest.fixture(autouse=True)
+def no_network_missions(monkeypatch):
+    """Tests replace the sources they need; mission feeds default to none (no real HTTP)."""
+    monkeypatch.setattr(sources, "MISSIONS", {})
 
 
 def fake_jobs():
@@ -54,3 +62,31 @@ def test_failed_board_keeps_jobs_active_and_total_outage_writes_nothing(tmp_path
     monkeypatch.setattr(sources, "ALL", {"fake": boom, "other": lambda http: []})
     data = main.run(out_path=out)
     assert data["jobs"] and all(j["active"] for j in data["jobs"])
+
+
+def test_missions_end_to_end(tmp_path, monkeypatch):
+    from fetcher.normalize import job as mkjob
+    t = (datetime.now(timezone.utc) - timedelta(hours=5)).isoformat()
+
+    def codeur_fake(http):
+        return [mkjob(source="codeur", key="m1", title="Migration site WordPress vers nouveau serveur",
+                      company="Client on Codeur.com", url="https://c/1", posted_at=t,
+                      description="Budget : 500 € à 1 000 €", location="France", job_type="freelance"),
+                mkjob(source="codeur", key="m2", title="Logo pour boulangerie", company="c", url="https://c/2",
+                      posted_at=t, description="Budget : Moins de 500 €", location="France")]
+
+    def board_fake(http):
+        j = mkjob(source="board", key="b1", title="DevOps Engineer", company="Z", url="https://b/1",
+                  posted_at=t, location="Europe", description="Kubernetes, 6-month contract", job_type="Contract")
+        return fake_jobs() + [j]
+
+    monkeypatch.setattr(sources, "ALL", {"board": board_fake})
+    monkeypatch.setattr(sources, "MISSIONS", {"codeur": codeur_fake})
+    data = main.run(out_path=tmp_path / "jobs.json")
+    titles = {m["title"]: m for m in data["missions"]}
+    assert set(titles) == {"Migration site WordPress vers nouveau serveur", "DevOps Engineer"}
+    assert titles["Migration site WordPress vers nouveau serveur"]["quick_win"]
+    assert data["sources"]["codeur"]["kept"] == 1
+    assert data["mission_counts"]["total"] == 2
+    # the contract role is still a normal job too, sharing its id (tracker status is shared)
+    assert any(j["title"] == "DevOps Engineer" and j["company"] == "Z" for j in data["jobs"])
