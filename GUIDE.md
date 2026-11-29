@@ -94,3 +94,54 @@ Some key facts:
 | Monthly | Reply to the new HN "Who is hiring" posts in the first 2 days of the month. |
 
 Aim for quality: 10 targeted applications a week, each to a ✅ job and each with a human contacted, beat 100 blind applications to "remote (US)" roles.
+
+---
+
+## 7. First freelance income, fast
+
+The app's **💼 Missions** tab collects small freelance projects:
+- **Codeur.com:** French small businesses.
+- **Freelancer.com:** worldwide.
+- **Hacker News "Seeking freelancer":** clients are mostly founders.
+- **Contract roles** from the job boards.
+
+It ranks them **freshest and smallest first**, because the first income comes from small, clear jobs you can finish in days.
+
+### Get paid legally (free, ~20 minutes)
+- **Create a micro-entreprise** on the official one-stop shop, [formalites.entreprises.gouv.fr](https://formalites.entreprises.gouv.fr/).
+  - Registration is **free** for this kind of activity. Paid sites that "do it for you" are unnecessary, and service-public warns about them.
+  - You can file **up to 1 month before** starting, or at the latest **within 15 days after**.
+  - Sources: [service-public: micro-entreprise registration](https://entreprendre.service-public.gouv.fr/vosdroits/F36746?lang=en) · [Urssaf: guichet unique](https://www.autoentrepreneur.urssaf.fr/portail/accueil/creer-mon-auto-entreprise/guichet-unique.html)
+- **ACRE (reduced social contributions at the start):**
+  - Since 1 January 2026 it is **no longer automatic**. Request it from Urssaf **within 60 days** of your start date.
+  - It's available if you're eligible, for example if you're under 26 or a registered jobseeker receiving benefits.
+  - Source: [Urssaf: Acre, new rules 2026](https://www.urssaf.fr/accueil/actualites/acre-nouvelles-regles-demarches.html)
+- **Alternative: portage salarial.** You keep employee status and social protection, and the portage company invoices for you, in return for a fee. Useful for bigger, longer missions.
+
+### Small fixed-price offers that suit a DevOps profile
+Clients buy outcomes, not hours. Offer clear packages:
+
+| Package | Typical client |
+|---|---|
+| Put your website on HTTPS + automatic daily backups | Small business, association |
+| Move your site to a faster/cheaper server (no downtime) | Shop, restaurant, agency |
+| Fix a broken WordPress / server error (502, SSL, email) | Anyone with a site "that stopped working" |
+| Monitoring & alerts (uptime, disk, certificates) | Small SaaS, e-commerce |
+| Dockerise your app + CI/CD deploy on every push | Startup, solo developer |
+
+### Winning the first clients
+1. **Reply within hours.** On mission sites the first good replies win. Use the app's "New" filter and the 24 h pill.
+2. **Short, specific first message.** The app pre-fills a reply template on every mission: it restates the problem, gives your approach in one or two sentences, then a timeline, a fixed price and a link to your work.
+3. **Proof beats CV.** Link your portfolio repo and 2–3 of your 42 projects with a one-line "what it does".
+4. **Ask for a review** after every finished mission. Reviews are what make the next client say yes.
+5. **Go local.** Small businesses near you (restaurants, shops, associations) often have outdated or broken websites. A friendly email offering a fixed-price fix works surprisingly often.
+
+### Platforms without a feed (set email alerts instead)
+- **Malt** (France's main freelance platform): create a profile, add DevOps/cloud skills, and turn on mission alerts.
+- **Upwork:** its RSS feeds were discontinued in August 2024. Use its saved searches and email alerts.
+- **LinkedIn:** search "freelance DevOps" or "mission DevOps", filter by Remote, and save the search with alerts on.
+
+**Costs to know:**
+- **Codeur.com:** replying needs a paid Codeur subscription. A free account only gets email alerts.
+- **Freelancer.com:** a free account gives a limited number of bids, and the platform takes a fee on projects you win.
+- **Hacker News and direct emails:** free.

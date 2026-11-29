@@ -21,6 +21,7 @@ import yaml
 from . import sources
 from .dedupe import dedupe
 from .experience import extract as extract_experience
+from .missions import enrich_mission, is_contract, process_missions
 from .location import classify
 from .normalize import salary_max
 from .score import age_days, score
@@ -114,14 +115,16 @@ def enrich(j: dict, cfg: dict, now: datetime) -> bool:
         return False
 
 
-def merge_history(fresh: list[dict], previous: dict, cfg: dict, now: datetime, failed: set[str] = frozenset()) -> list[dict]:
+def merge_history(fresh: list[dict], previous: dict, cfg: dict, now: datetime, failed: set[str] = frozenset(),
+                  key: str = "jobs", enrich_fn=None, max_age: int | None = None) -> list[dict]:
     """Keep jobs seen in the last max_age_days even if a board dropped them.
 
     Jobs whose boards all failed this run keep their previous active flag.
     """
     now_s = now.isoformat()
-    prev = {j["id"]: j for j in previous.get("jobs", [])}
-    cutoff = (now - timedelta(days=cfg.get("max_age_days", 30))).isoformat()
+    enrich_fn = enrich_fn or enrich
+    prev = {j["id"]: j for j in previous.get(key, [])}
+    cutoff = (now - timedelta(days=max_age or cfg.get("max_age_days", 30))).isoformat()
     out = {}
     for j in fresh:
         old = prev.get(j["id"])
@@ -134,7 +137,7 @@ def merge_history(fresh: list[dict], previous: dict, cfg: dict, now: datetime, f
             if not set(old.get("sources", [old.get("source")])) <= failed:
                 old["active"] = False  # no longer listed by the board; may be filled
             # re-check with today's config/rules (the full text is gone; the snippet is enough)
-            if enrich(old, cfg, now):
+            if enrich_fn(old, cfg, now):
                 out[jid] = old
     return sorted(out.values(), key=lambda j: (-j["score"], j.get("posted_at") or ""))
 
@@ -143,7 +146,8 @@ def run(only: list[str] | None = None, out_path: Path = OUT) -> dict:
     cfg = load_config()
     now = datetime.now(timezone.utc)
     http = Http()
-    chosen = {k: v for k, v in sources.ALL.items() if not only or k in only}
+    all_sources = {**sources.ALL, **sources.MISSIONS}
+    chosen = {k: v for k, v in all_sources.items() if not only or k in only}
 
     def go(item):
         name, fn = item
@@ -159,9 +163,14 @@ def run(only: list[str] | None = None, out_path: Path = OUT) -> dict:
     with ThreadPoolExecutor(max_workers=8) as ex:
         results = list(ex.map(go, chosen.items()))
 
-    raw = [j for _, res, _ in results for j in res]
+    raw = [j for name, res, _ in results if name in sources.ALL for j in res]
+    raw_missions = [j for name, res, _ in results if name in sources.MISSIONS for j in res]
     fresh = process(raw, cfg, now)
-    per_source = {name: {"raw": len(res), "kept": sum(name in j["sources"] for j in fresh), "error": err}
+    # contract/freelance roles from the job boards also count as missions
+    raw_missions += [dict(j) for j in fresh if is_contract(j)]
+    fresh_missions = process_missions(raw_missions, cfg, now)
+    per_source = {name: {"raw": len(res), "error": err,
+                         "kept": sum(name in j["sources"] for j in (fresh if name in sources.ALL else fresh_missions))}
                   for name, res, err in results}
 
     failed = {name for name, _, err in results if err}
@@ -176,7 +185,9 @@ def run(only: list[str] | None = None, out_path: Path = OUT) -> dict:
         except json.JSONDecodeError:
             previous = {}
     jobs = merge_history(fresh, previous, cfg, now, failed)
-    for j in jobs:
+    missions = merge_history(fresh_missions, previous, cfg, now, failed, key="missions",
+                             enrich_fn=enrich_mission, max_age=cfg.get("missions", {}).get("max_age_days", 14))
+    for j in jobs + missions:
         j.pop("_fulltext", None)
 
     data = {
@@ -189,10 +200,15 @@ def run(only: list[str] | None = None, out_path: Path = OUT) -> dict:
         "where_counts": {w: sum(j.get("where") == w for j in jobs)
                          for w in ("from_home", "must_move", "not_allowed", "unknown")},
         "jobs": jobs,
+        "mission_counts": {"total": len(missions), "quick_win": sum(m["quick_win"] for m in missions),
+                           "infra": sum(m["category"] == "infra" for m in missions),
+                           "website": sum(m["category"] == "website" for m in missions)},
+        "missions": missions,
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-    log.info("wrote %d jobs (%s) -> %s", len(jobs), data["counts"], out_path)
+    log.info("wrote %d jobs (%s) and %d missions (%s) -> %s", len(jobs), data["counts"],
+             len(missions), data["mission_counts"], out_path)
     return data
 
 

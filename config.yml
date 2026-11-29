@@ -100,3 +100,23 @@ max_age_days: 30
 # Optional: hide jobs whose *stated* max salary (USD/EUR per year) is below this.
 # 0 = don't filter. Jobs with no salary listed are always kept.
 min_salary: 0
+
+# ---------------------------------------------------------------------------
+# Freelance missions (short projects for fast first income).
+# Sources: Codeur.com (France), Freelancer.com (worldwide), Hacker News
+# "Seeking freelancer", plus contract/freelance roles from the job boards.
+# ---------------------------------------------------------------------------
+missions:
+  max_age_days: 14          # fresh missions only: clients pick fast
+  quick_win_max_eur: 1000   # fixed budgets up to this count as a "quick win"
+  # A mission is kept if it mentions one of these (title counts double).
+  infra_keywords: [devops, sysadmin, server, serveur, vps, docker, kubernetes, k8s, aws, azure, gcp,
+                   google cloud, cloud, linux, nginx, apache, ci/cd, pipeline, deploy, déploiement,
+                   hosting, hébergement, migration, ssl, https, dns, backup, sauvegarde, monitoring,
+                   terraform, ansible, infrastructure, proxmox, postgres, mysql, cpanel, plesk, ovh, scaleway]
+  website_keywords: [site web, website, site internet, wordpress, landing page, site vitrine,
+                     e-commerce, ecommerce, woocommerce, shopify, prestashop, webflow, web app]
+  # ...and dropped if its title mentions one of these.
+  exclude_keywords: [logo, graphic design, graphiste, rédaction, redaction, copywriting, traduction,
+                     translation, community manager, video, vidéo, montage, illustration, data entry,
+                     saisie, seo only, voice over, tiktok, instagram]

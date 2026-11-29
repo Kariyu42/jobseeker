@@ -18,10 +18,10 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
   let store = load(KEY, { v: 1, items: {} });
-  let prefs = Object.assign({ elig: "eligible", sort: "score", age: "0", source: "", minScore: 0, hideTracked: true, newOnly: false, includeMove: true, exp: "any", whereOnly: "", theme: "" }, load(PREF_KEY, {}));
+  let prefs = Object.assign({ elig: "eligible", sort: "score", age: "0", source: "", minScore: 0, hideTracked: true, newOnly: false, includeMove: true, exp: "any", whereOnly: "", mcat: "all", mage: "0", mplatform: "", mfocus: "", theme: "" }, load(PREF_KEY, {}));
   let sync = load(SYNC_KEY, { token: "", gistId: "", last: "" });
   const lastVisit = load(SEEN_KEY, null);
-  let data = { jobs: [] };
+  let data = { jobs: [], missions: [] };
   let rules = null; // docs/countries.json: per-country rules for someone living in France
   let trackerFilter = "";
 
@@ -63,7 +63,8 @@
     const prev = store.items[job.id] || {};
     const it = Object.assign({}, prev, {
       status, updated_at: now(),
-      job: prev.job || { title: job.title, company: job.company, url: job.url, eligibility: job.eligibility, elig_reason: job.elig_reason, salary: job.salary },
+      job: prev.job || { title: job.title, company: job.company, url: job.url, eligibility: job.eligibility, elig_reason: job.elig_reason,
+        salary: job.salary || (job.budget && job.budget.label) || "", kind: job.kind || "job" },
     });
     if (status === "applied" && !it.applied_at) it.applied_at = now();
     store.items[job.id] = it;
@@ -93,6 +94,7 @@
     if (view === "tracker") renderTracker();
     if (view === "settings") renderSettings();
     if (view === "countries") renderCountries();
+    if (view === "missions") renderMissions();
     window.scrollTo(0, 0);
   }
   $$(".tabs button").forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
@@ -100,18 +102,16 @@
   // ---------- filters ----------
   function bindFilters() {
     if (matchMedia("(min-width: 720px)").matches) $("#moreFilters").open = true;
-    $$(".seg button").forEach(b => {
-      b.classList.toggle("on", b.dataset.elig === prefs.elig);
-      b.addEventListener("click", () => { prefs.elig = b.dataset.elig; $$(".seg button").forEach(x => x.classList.toggle("on", x === b)); changed(); });
-    });
+    pillGroup("#eligSeg", "elig", "elig");
+    pillGroup("#catSeg", "cat", "mcat");
+    pillGroup("#magePills", "mage", "mage");
+    $("#mplatform").onchange = e => { prefs.mplatform = e.target.value; changed(); };
+    let mt; $("#mq").oninput = () => { clearTimeout(mt); mt = setTimeout(renderMissions, 150); };
     $("#sort").value = prefs.sort; $("#age").value = prefs.age;
     $("#minScore").value = prefs.minScore; $("#minScoreOut").textContent = prefs.minScore;
     $("#hideTracked").checked = prefs.hideTracked; $("#newOnly").checked = prefs.newOnly;
     $("#includeMove").checked = prefs.includeMove;
-    $$(".pills button").forEach(b => {
-      b.classList.toggle("on", b.dataset.exp === prefs.exp);
-      b.addEventListener("click", () => { prefs.exp = b.dataset.exp; $$(".pills button").forEach(x => x.classList.toggle("on", x === b)); changed(); });
-    });
+    pillGroup("#expPills", "exp", "exp");
     $("#includeMove").onchange = e => { prefs.includeMove = e.target.checked; changed(); };
     $("#sort").onchange = e => { prefs.sort = e.target.value; changed(); };
     $("#age").onchange = e => { prefs.age = e.target.value; changed(); };
@@ -121,7 +121,18 @@
     $("#newOnly").onchange = e => { prefs.newOnly = e.target.checked; changed(); };
     let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(renderJobs, 150); };
   }
-  function changed() { save(PREF_KEY, prefs); renderJobs(); }
+  /** A row of toggle buttons bound to prefs[key] via data-<attr>. */
+  function pillGroup(sel, attr, key) {
+    const btns = $$(sel + " button");
+    btns.forEach(b => {
+      b.classList.toggle("on", b.dataset[attr] === String(prefs[key]));
+      b.addEventListener("click", () => { prefs[key] = b.dataset[attr]; btns.forEach(x => x.classList.toggle("on", x === b)); changed(); });
+    });
+  }
+  function changed() {
+    save(PREF_KEY, prefs);
+    if ($("#view-missions").classList.contains("active")) renderMissions(); else renderJobs();
+  }
 
   const isNew = (j) => lastVisit ? j.first_seen > lastVisit : days(j.first_seen) < 1;
 
@@ -166,57 +177,68 @@
     return (gap <= 1 ? "reach" : gap <= 3 ? "stretch" : "far") + (x.source === "estimated" ? " est" : "");
   }
 
-  function jobCard(j) {
-    const c = $("#tpl-job").content.firstElementChild.cloneNode(true);
-    if (j.active === false) c.classList.add("inactive");
-    const av = $(".avatar", c);
-    av.textContent = (j.company || "?").trim().charAt(0).toUpperCase();
-    av.style.setProperty("--h", hue(j.company));
-    const ring = $(".ring", c);
-    ring.style.setProperty("--p", j.score);
-    ring.classList.add(j.score >= 70 ? "hi" : j.score >= 45 ? "mid" : "lo");
-    $(".ring span", c).textContent = j.score;
-    const a = $(".title", c); a.textContent = j.title; a.href = safeUrl(j.url);
-    const meta = $(".meta", c);
-    meta.textContent = [j.company, ago(j.posted_at || j.first_seen), (j.sources || [j.source]).join(" + ")].join(" · ");
-    if (isNew(j)) meta.append(el("span", { class: "new" }, "NEW"));
-    if (j.active === false) meta.append(" · ", el("span", { class: "gone" }, "no longer listed"));
+  const HOME = () => (data.profile && data.profile.home_country) || "France";
+  const title = (k) => k ? k.replace(/\b\w/g, c => c.toUpperCase()) : "";
+  const PLATFORM = { codeur: "Codeur.com", freelancer: "Freelancer.com", hn_freelance: "Hacker News", hackernews: "Hacker News" };
+  const srcName = (x) => (x.sources || [x.source]).map(s => PLATFORM[s] || s).join(" + ");
 
-    const e = $(".elig", c); e.classList.add(j.eligibility);
-    if (j.where === "must_move") e.classList.add("move");
-    const showLoc = j.location && !(j.elig_reason || "").toLowerCase().includes(j.location.toLowerCase());
-    const icon = j.where === "must_move" ? "🧳" : (ELIG_ICON[j.eligibility] || "");
-    e.textContent = `${icon} ${j.elig_reason || ""}${showLoc ? " — " + j.location.slice(0, 70) : ""}`;
-    e.append(el("span", { class: "more-hint" }, "· what this means ▾"));
-    const panel = $(".rules", c);
-    e.onclick = () => {
-      const open = panel.hidden;
-      if (open && !panel.childElementCount) renderRules(panel, j);
-      panel.hidden = !open;
-      e.setAttribute("aria-expanded", String(open));
-    };
-    if (j.experience) {
-      const x = $(".exp", c);
-      x.hidden = false;
-      x.className = "exp " + expClass(j.experience);
-      const est = j.experience.source === "estimated";
-      x.textContent = `🎓 ${j.experience.label}${est ? " est." : " experience"}`;
-      x.title = est ? "Not stated in the posting: estimated from the job title" : "Years of experience asked in the posting";
+  function whereBadge(j) {
+    const cs = (j.where_countries || []).map(k => (rules && rules.countries[k]?.name) || title(k));
+    if (j.where === "from_home") return ["ok", `✅ From ${HOME()}`];
+    if (j.where === "must_move") return ["move", `🧳 Move to ${cs[0] || "another country"}${cs.length > 1 ? ` +${cs.length - 1}` : ""}`];
+    if (j.where === "not_allowed") return ["bad", `❌ ${cs[0] ? cs[0] + " only" : "Restricted"}`];
+    return ["warn", "⚠️ Location unclear"];
+  }
+  const expText = (x) => `🎓 ${x.label}${x.source === "estimated" ? " est." : ""}`;
+  const CAT = { infra: "🛠 Infra & cloud", website: "🌐 Website" };
+
+  /** Compact card: tinted header band, title, max 3 badges, footer. Tap opens the detail page. */
+  function card(x, kind) {
+    const c = $("#tpl-card").content.firstElementChild.cloneNode(true);
+    c.style.setProperty("--h", hue(x.company));
+    if (x.active === false) c.classList.add("inactive");
+    $(".avatar", c).textContent = (kind === "mission" ? (PLATFORM[x.source] || x.company) : x.company || "?").trim().charAt(0).toUpperCase();
+    $(".co", c).textContent = kind === "mission" ? `${PLATFORM[x.source] || x.company} · ${x.client_country || ""}`.replace(/ · $/, "") : x.company;
+    const when = $(".when", c);
+    when.textContent = ago(x.posted_at || x.first_seen);
+    if (isNew(x)) when.append(el("span", { class: "new" }, "NEW"));
+    if (x.active === false) when.append(" · ", el("span", { class: "gone" }, "no longer listed"));
+    const ring = $(".ring", c);
+    ring.style.setProperty("--p", x.score);
+    ring.classList.add(x.score >= 70 ? "hi" : x.score >= 45 ? "mid" : "lo");
+    $(".ring span", c).textContent = x.score;
+    $(".title", c).textContent = x.title;
+    const b = $(".badges", c);
+    const badge = (cls, text) => b.append(el("span", { class: "b " + cls }, text));
+    if (kind === "mission") {
+      if (x.budget) badge("money", "💶 " + x.budget.label);
+      if (x.quick_win) badge("quick", "⚡ Quick win");
+      badge("cat", CAT[x.category] || "💼 Mission");
+    } else {
+      const [cls, txt] = whereBadge(x); badge(cls, txt);
+      if (x.experience) badge("exp " + expClass(x.experience), expText(x.experience));
+      if (x.salary) badge("money", "💶 " + x.salary);
     }
-    if (j.salary) { const sl = $(".sal", c); sl.hidden = false; sl.textContent = "💶 " + j.salary; }
-    const chips = $(".chips", c);
-    if (j.contractor) chips.append(el("span", { class: "chip" }, "contractor/EOR ok"));
-    for (const s of (j.skills || []).slice(0, 8)) chips.append(el("span", { class: "chip skill" }, s));
-    $(".desc", c).textContent = j.description || "No description.";
-    $(".open", c).href = safeUrl(j.url);
-    const it = item(j.id);
-    const sv = $(".save", c), ap = $(".apply", c);
-    if (it?.status === "saved") { sv.classList.add("on"); sv.textContent = "★ Saved"; }
-    if (it && it.status !== "saved") { ap.classList.add("on"); ap.textContent = "✓ " + LABEL[it.status]; }
-    sv.onclick = () => { setStatus(j, it?.status === "saved" ? "removed" : "saved"); renderJobs(); toast(it?.status === "saved" ? "Removed" : "Saved to tracker"); };
-    ap.onclick = () => { setStatus(j, "applied"); renderJobs(); toast("Marked applied — follow up in " + FOLLOW_UP_DAYS + " days"); };
-    $(".hide", c).onclick = () => { setStatus(j, "hidden"); renderJobs(); toast("Hidden"); };
+    $(".src", c).textContent = srcName(x) + (kind === "job" && x.kind === "mission" ? " · contract" : "");
+    const it = item(x.id), sv = $(".save-mini", c);
+    if (it) { sv.classList.add("on"); sv.textContent = it.status === "saved" ? "★" : "✓"; sv.title = LABEL[it.status] || ""; }
+    sv.onclick = (e) => {
+      e.stopPropagation();
+      const was = item(x.id)?.status === "saved";
+      setStatus({ ...x, kind }, was ? "removed" : "saved"); rerender(); toast(was ? "Removed" : "Saved to tracker");
+    };
+    const open = () => openDetail(kind, x.id);
+    c.addEventListener("click", open);
+    c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+    c.setAttribute("aria-label", `${x.title}, ${x.company}. Open details`);
     return c;
+  }
+  const jobCard = (j) => card(j, "job");
+
+  function rerender() {
+    if ($("#view-missions").classList.contains("active")) renderMissions();
+    else if ($("#view-tracker").classList.contains("active")) renderTracker();
+    else renderJobs();
   }
 
   function renderStats() {
@@ -256,6 +278,165 @@
       box.append(el("button", { class: "btn", onclick: () => { renderLimit += 60; renderJobs(); } }, `Show more (${list.length - renderLimit})`));
     }
   }
+
+  // ---------- missions ----------
+  function filteredMissions() {
+    const q = $("#mq").value.trim().toLowerCase();
+    const maxAge = +prefs.mage;
+    return (data.missions || []).filter(m => {
+      if (prefs.mcat !== "all" && m.category !== prefs.mcat) return false;
+      if (prefs.mfocus === "quick" && !m.quick_win) return false;
+      if (prefs.mfocus && prefs.mfocus !== "quick" && m.category !== prefs.mfocus) return false;
+      if (prefs.mplatform && !(m.sources || [m.source]).includes(prefs.mplatform)) return false;
+      if (maxAge && (days(m.posted_at || m.first_seen) ?? 0) > maxAge) return false;
+      const it = store.items[m.id];
+      if (it && it.status === "hidden") return false;
+      if (prefs.hideTracked && item(m.id)) return false;
+      if (q) {
+        const hay = [m.title, m.company, m.description, (m.skills || []).join(" ")].join(" ").toLowerCase();
+        if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
+      }
+      return true;
+    }).sort((a, b) => b.score - a.score || (b.posted_at || "").localeCompare(a.posted_at || ""));
+  }
+
+  function renderMissions() {
+    const all = data.missions || [];
+    const mc = data.mission_counts || {};
+    const tile = (cls, n, label, key) => el("button", { class: `stat ${cls}${prefs.mfocus === key ? " on" : ""}`, "aria-pressed": String(prefs.mfocus === key),
+      onclick: () => { prefs.mfocus = prefs.mfocus === key ? "" : key; changed(); } }, el("b", {}, String(n ?? 0)), el("span", {}, label));
+    $("#mstats").replaceChildren(
+      tile("quick", mc.quick_win, "⚡ quick wins", "quick"),
+      tile("infra", mc.infra, "🛠 infra & cloud", "infra"),
+      tile("web", mc.website, "🌐 websites", "website"));
+    const list = filteredMissions();
+    const box = $("#missions"); box.replaceChildren();
+    $("#mcount").textContent = `Showing ${list.length} of ${all.length} missions · freshest and quickest first`;
+    if (!all.length) { box.append(emptyBox("No missions yet", "They appear after the next fetch (every 6 hours).")); return; }
+    if (!list.length) { box.append(emptyBox("Nothing matches these filters", "Try “All”, a longer “Posted” range, or clear the tiles above.")); return; }
+    const frag = document.createDocumentFragment();
+    list.slice(0, 90).forEach(m => frag.append(card(m, "mission")));
+    box.append(frag);
+  }
+
+  // ---------- detail page ----------
+  let detailOpenedHere = false;
+  const findItem = (kind, id) => (kind === "mission" ? data.missions : data.jobs).find(x => x.id === id)
+    || (kind === "mission" ? data.jobs : data.missions).find(x => x.id === id);
+
+  function openDetail(kind, id) {
+    detailOpenedHere = true;
+    location.hash = `${kind}/${id}`;
+  }
+  function closeDetail() {
+    if (detailOpenedHere && history.length > 1) history.back();
+    else history.replaceState(null, "", location.pathname + location.search);
+    hideDetail();
+  }
+  function hideDetail() {
+    $("#detail").hidden = true; document.body.classList.remove("noscroll"); detailOpenedHere = false;
+  }
+  function routeFromHash() {
+    const m = location.hash.match(/^#(job|mission)\/([\w-]+)$/);
+    if (!m) { if (!$("#detail").hidden) hideDetail(); return; }
+    const x = findItem(m[1], m[2]);
+    if (!x) { hideDetail(); return; }
+    renderDetail(m[1], x);
+  }
+
+  const replyTemplate = (m) => m.source === "codeur"
+    ? `Bonjour,\n\nJ'ai lu votre projet « ${m.title} ». Je suis ingénieur DevOps (Linux, Docker, cloud, CI/CD) et je peux m'en occuper rapidement.\n\nConcrètement, je ferais : [1–2 phrases sur votre approche].\nDélai : [X jours]. Prix fixe proposé : [montant] €.\nExemples de réalisations : [lien GitHub / portfolio].\n\nBonne journée,\n[Prénom]`
+    : `Hi,\n\nI read your project "${m.title}". I'm a DevOps engineer (Linux, Docker, cloud, CI/CD) and can take care of it quickly.\n\nMy approach: [1–2 sentences].\nTimeline: [X days]. Fixed price: [amount].\nExamples of my work: [GitHub / portfolio link].\n\nBest,\n[First name]`;
+
+  function renderDetail(kind, x) {
+    const body = $("#dBody");
+    const sheet = $("#detail .sheet");
+    sheet.style.setProperty("--h", hue(x.company));
+    $("#dKind").textContent = kind === "mission" ? "💼 Freelance mission" : "🔎 Job";
+    const ring = el("div", { class: `ring ${x.score >= 70 ? "hi" : x.score >= 45 ? "mid" : "lo"}`, title: "Match score" }, el("span", {}, String(x.score)));
+    ring.style.setProperty("--p", x.score);
+    const co = kind === "mission" ? (PLATFORM[x.source] || x.company) : x.company;
+    const hero = el("div", { class: "dhero" },
+      el("div", { class: "avatar big" }, (co || "?").charAt(0).toUpperCase()),
+      el("div", { class: "grow" },
+        el("h2", { id: "dTitle" }, x.title),
+        el("p", { class: "muted small" }, [...new Set([co, ago(x.posted_at || x.first_seen), srcName(x)].filter(Boolean))].join(" · "))),
+      ring);
+    hero.querySelector(".avatar").style.setProperty("--h", hue(x.company));
+
+    const tile = (label, value, cls = "") => el("div", { class: "gtile " + cls }, el("span", {}, label), el("b", {}, value || "—"));
+    let glance;
+    if (kind === "mission") {
+      glance = [
+        tile("Budget", x.budget ? x.budget.label : "Not stated", x.budget ? "money" : ""),
+        tile("Category", CAT[x.category] || "Mission"),
+        tile("Quick win", x.quick_win ? "⚡ Yes: small, clear scope" : "Bigger project", x.quick_win ? "quick" : ""),
+        tile("Client", x.client_country || "See posting"),
+        tile("Posted", ago(x.posted_at || x.first_seen)),
+        tile("Platform", srcName(x)),
+      ];
+    } else {
+      const [wc, wt] = whereBadge(x);
+      glance = [
+        tile("Where you can live", wt, wc),
+        tile("Experience asked", x.experience ? expText(x.experience) : "Not stated", x.experience ? expClass(x.experience).replace(" est", "") : ""),
+        tile("Salary", x.salary || "Not stated", x.salary ? "money" : ""),
+        tile("Job type", x.job_type || "Not stated"),
+        tile("Posted", ago(x.posted_at || x.first_seen)),
+        tile("Source", srcName(x)),
+      ];
+    }
+    const sec = (titleText, ...kids) => el("section", { class: "dsec" }, el("h3", {}, titleText), ...kids);
+    const parts = [hero, el("div", { class: "glance" }, ...glance)];
+
+    if (x.where) {
+      const rulesBox = el("div", { class: "rules open" });
+      renderRules(rulesBox, x);
+      parts.push(sec("🌍 Where you can live", el("p", { class: "small" }, x.elig_reason || ""), rulesBox));
+    }
+    if ((x.skills || []).length || x.contractor) {
+      parts.push(sec("🧩 Your skills it mentions", el("div", { class: "chips" },
+        ...(x.skills || []).map(s => el("span", { class: "chip skill" }, s)),
+        x.contractor ? el("span", { class: "chip" }, "contractor / EOR ok") : null)));
+    }
+    if (kind === "mission") {
+      const tpl = el("textarea", { class: "tpl", rows: "8", "aria-label": "Reply template" });
+      tpl.value = replyTemplate(x);
+      parts.push(sec("✉️ How to reply", el("p", { class: "small" }, x.reply_how || ""),
+        el("p", { class: "small muted" }, "A short, specific first message wins. Fill in the brackets:"), tpl,
+        el("div", { class: "btns" }, el("button", { class: "btn", onclick: async () => {
+          try { await navigator.clipboard.writeText(tpl.value); toast("Copied"); } catch { tpl.select(); toast("Select & copy the text"); }
+        } }, "📋 Copy reply"))));
+    }
+    parts.push(sec("📄 Description",
+      el("p", { class: "desc" }, x.description || "No description."),
+      el("p", { class: "small" }, el("a", { href: safeUrl(x.url), target: "_blank", rel: "noopener" }, "Open the full posting ↗"))));
+    const it = item(x.id);
+    if (it) {
+      const notes = el("textarea", { placeholder: "Notes: contact name, price discussed, next step…" });
+      notes.value = it.notes || "";
+      notes.onchange = () => { store.items[x.id].notes = notes.value; store.items[x.id].updated_at = now(); persist(); };
+      parts.push(sec(`📝 Your notes · ${LABEL[it.status] || ""}`, notes));
+    }
+    body.replaceChildren(...parts);
+
+    // sticky action bar
+    const saved = it?.status === "saved", applied = it && it.status !== "saved";
+    const act = (status, msg) => () => { setStatus({ ...x, kind }, status); renderDetail(kind, x); rerender(); toast(msg); };
+    $("#dBar").replaceChildren(
+      el("a", { class: "btn primary", href: safeUrl(x.url), target: "_blank", rel: "noopener" }, kind === "mission" ? "Reply ↗" : "Apply ↗"),
+      el("button", { class: "btn" + (saved ? " on" : ""), onclick: act(saved ? "removed" : "saved", saved ? "Removed" : "Saved to tracker") }, saved ? "★ Saved" : "☆ Save"),
+      el("button", { class: "btn" + (applied ? " on" : ""), onclick: act("applied", "Marked applied — follow up in " + FOLLOW_UP_DAYS + " days") }, applied ? "✓ " + LABEL[it.status] : "✓ Applied"),
+      el("button", { class: "btn ghost", title: "Not interested", "aria-label": "Not interested", onclick: () => { setStatus({ ...x, kind }, "hidden"); toast("Hidden"); closeDetail(); rerender(); } }, "✕"));
+
+    const d = $("#detail");
+    if (d.hidden) { d.hidden = false; document.body.classList.add("noscroll"); sheet.scrollTop = 0; }
+    $("#dClose").focus({ preventScroll: true });
+  }
+  $("#dClose").onclick = closeDetail;
+  $("#detail").addEventListener("click", (e) => { if (e.target.id === "detail") closeDetail(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#detail").hidden) closeDetail(); });
+  window.addEventListener("hashchange", routeFromHash);
 
   // ---------- "what this means for you": per-country rules ----------
   const sourceLinks = (sources) => el("p", { class: "small src" }, "Official info: ",
@@ -340,8 +521,8 @@
     const box = $("#tracker"); box.replaceChildren();
     const shown = items.filter(([, it]) => !trackerFilter || it.status === trackerFilter)
       .sort(([, a], [, b]) => (needsFollowUp(b) - needsFollowUp(a)) || (b.updated_at || "").localeCompare(a.updated_at || ""));
-    if (!shown.length) { box.append(emptyBox("Nothing here yet", "Save ☆ or mark jobs as applied ✓ from the Jobs tab.")); return; }
-    const byId = Object.fromEntries(data.jobs.map(j => [j.id, j]));
+    if (!shown.length) { box.append(emptyBox("Nothing here yet", "Save ☆ jobs or missions, or mark them applied ✓, and they show up here.")); return; }
+    const byId = Object.fromEntries([...(data.missions || []).map(m => [m.id, m]), ...data.jobs.map(j => [j.id, j])]);
     for (const [id, it] of shown) {
       const j = byId[id] || it.job || {};
       const sel = el("select", { "aria-label": "Status" });
@@ -351,8 +532,13 @@
       notes.value = it.notes || "";
       notes.onchange = () => { store.items[id].notes = notes.value; store.items[id].updated_at = now(); persist(); };
       const meta = [j.company, it.applied_at ? "applied " + ago(it.applied_at) : "saved " + ago(it.updated_at), j.salary].filter(Boolean).join(" · ");
+      const kind = (j.kind || it.job?.kind) === "mission" ? "mission" : "job";
+      const live = byId[id];
       const card = el("article", { class: "card" },
-        el("h3", {}, el("a", { href: safeUrl(j.url), target: "_blank", rel: "noopener" }, j.title || "(job)")),
+        kind === "mission" ? el("span", { class: "b cat" }, "💼 Mission") : null,
+        el("h3", {}, live
+          ? el("a", { href: `#${kind}/${id}`, onclick: (e) => { e.preventDefault(); openDetail(kind, id); } }, j.title || "(job)")
+          : el("a", { href: safeUrl(j.url), target: "_blank", rel: "noopener" }, j.title || "(job)")),
         el("p", { class: "meta small muted" }, meta),
         needsFollowUp(it) ? el("p", { class: "small followup" }, `⏰ No reply after ${Math.floor(days(it.applied_at))} days — send a short follow-up (or message an engineer there).`) : null,
         el("div", { class: "trk-row" }, sel,
@@ -444,8 +630,7 @@
       }
       sync.last = now(); save(SYNC_KEY, sync); save(KEY, store);
       updateBadge();
-      if ($("#view-jobs").classList.contains("active")) renderJobs();
-      if ($("#view-tracker").classList.contains("active")) renderTracker();
+      rerender();
       if (loud) toast("Synced");
     } catch (err) {
       if (loud) toast("Sync failed: " + err.message);
@@ -476,12 +661,18 @@
       toast("Couldn't load jobs (offline?)");
     }
     data.jobs = data.jobs || [];
+    data.missions = data.missions || [];
     try { rules = await (await fetch("countries.json", { cache: "no-cache" })).json(); } catch { rules = null; }
     $("#updated").textContent = relTime(data.generated_at);
     const srcs = [...new Set(data.jobs.flatMap(j => j.sources || [j.source]))].sort();
     for (const s of srcs) $("#source").append(el("option", { value: s }, s));
     $("#source").value = srcs.includes(prefs.source) ? prefs.source : "";
+    const plats = [...new Set(data.missions.flatMap(m => m.sources || [m.source]))].sort();
+    for (const s of plats) $("#mplatform").append(el("option", { value: s }, PLATFORM[s] || s));
+    $("#mplatform").value = plats.includes(prefs.mplatform) ? prefs.mplatform : "";
+    $("#incomeLink").href = repoInfo() + "/blob/HEAD/GUIDE.md#7-first-freelance-income-fast";
     renderJobs();
+    routeFromHash();
     // Mark this visit so next time "NEW" means new since now (stored after first render).
     save(SEEN_KEY, now());
     if (sync.token) doSync(false);
