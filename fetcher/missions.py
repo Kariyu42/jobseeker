@@ -20,11 +20,13 @@ DEFAULT_WEBSITE = ["site web", "website", "site internet", "wordpress", "landing
                    "e-commerce", "ecommerce", "woocommerce", "shopify", "prestashop", "webflow", "web app"]
 DEFAULT_EXCLUDE = ["logo", "graphic design", "graphiste", "rédaction", "redaction", "copywriting",
                    "traduction", "translation", "community manager", "video", "vidéo", "montage",
-                   "illustration", "data entry", "saisie", "seo only", "voice over", "tiktok", "instagram"]
+                   "illustration", "data entry", "saisie", "seo only", "voice over", "tiktok", "instagram",
+                   "training", "trainer", "mentor", "tutor", "tutoring", "course", "formation", "cours",
+                   "trading bot", "crypto", "nft", "game", "jeu", "android app", "ios app", "mobile app"]
 QUICK_RE = re.compile(
     r"\b(fix|bug|error|erreur|issue|problème|probleme|broken|cassé|down|urgent|asap|install|installation|"
     r"setup|set up|configure|configuration|configurer|migrat\w*|transfer|renew|ssl|https|dns|backup|"
-    r"sauvegarde|update|mise à jour|maintenance|debug|dépannage|depannage|small|petit|quick|rapide)\b", re.I)
+    r"sauvegarde|update|mise à jour|debug|dépannage|depannage|small|petit|quick|rapide|corriger|réparer|repair)\b", re.I)
 CONTRACT_RE = re.compile(r"contract|freelance|contractor|temporary|temp\b|part[- ]time|b2b|mission", re.I)
 
 REPLY_HOW = {
@@ -91,6 +93,11 @@ def parse_budget(text: str) -> dict | None:
         label = f"{fmt(lo)}–{fmt(hi)}"
     else:
         label = fmt(hi)
+    if cur != "EUR" and cur in TO_EUR:
+        lo_e, hi_e = round(lo * TO_EUR[cur]), round(hi * TO_EUR[cur])
+        approx = f"€{lo_e:,}–€{hi_e:,}" if lo != hi and not less else f"€{hi_e:,}"
+        if cur not in ("USD", "GBP", "CHF"):  # $/£ are familiar enough; show € for the rest
+            label += f" (≈ {approx.replace(',', ' ')})"
     if hourly:
         label += "/h"
     return {"label": label, "eur_max": round(hi * TO_EUR.get(cur, 1.0)), "hourly": hourly, "currency": cur}
@@ -101,13 +108,15 @@ def _hits(words, text: str) -> int:
 
 
 def categorize(title: str, text: str, cfg: dict) -> str | None:
+    """infra | website | None. Needs a keyword in the title, or 3+ distinct ones in the text."""
     mc = cfg.get("missions", {})
     infra = mc.get("infra_keywords", DEFAULT_INFRA)
     web = mc.get("website_keywords", DEFAULT_WEBSITE)
-    i = 2 * _hits(infra, title) + _hits(infra, text)
-    w = 2 * _hits(web, title) + _hits(web, text)
-    if i == 0 and w == 0:
-        return None
+    ti, tw = _hits(infra, title), _hits(web, title)
+    di, dw = _hits(infra, text), _hits(web, text)
+    if ti + tw == 0 and di + dw < 3:
+        return None  # one passing mention ("hosted on AWS") isn't the job
+    i, w = 2 * ti + di, 2 * tw + dw
     return "infra" if i >= w else "website"
 
 
@@ -129,6 +138,9 @@ def mission_score(m: dict, cfg: dict, now: datetime | None = None) -> tuple[int,
     pts += 15 if m.get("quick_win") else 0
     pts += 10 if m.get("budget") else 0
     pts += 10 if m.get("category") == "infra" else 6
+    home = str(cfg.get("me", {}).get("home_country", "")).lower()
+    if home and str(m.get("client_country", "")).lower() == home:
+        pts += 8  # same country/language: easiest first clients, no currency or timezone friction
     return max(0, min(100, pts)), hits
 
 
@@ -149,8 +161,13 @@ def enrich_mission(m: dict, cfg: dict, now: datetime) -> bool:
         m["budget"] = parse_budget(m["title"] + " " + text) or (
             {"label": m["salary"], "eur_max": None, "hourly": False, "currency": ""} if m.get("salary") else None)
     b = m["budget"] or {}
-    small = bool(b.get("eur_max")) and not b.get("hourly") and b["eur_max"] <= cfg.get("missions", {}).get("quick_win_max_eur", 1000)
-    m["quick_win"] = not from_board and (bool(QUICK_RE.search(m["title"])) or small)
+    floor = cfg.get("missions", {}).get("min_budget_eur", 50)
+    if not from_board and b.get("eur_max") is not None and not b.get("hourly") and b["eur_max"] < floor:
+        return False  # not worth your time
+    cap = cfg.get("missions", {}).get("quick_win_max_eur", 1000)
+    big = bool(b.get("eur_max")) and (b.get("hourly") or b["eur_max"] > cap)
+    # quick win = clearly small task ("fix", "install", "migrate", "SSL"...) without a big budget
+    m["quick_win"] = not from_board and bool(QUICK_RE.search(m["title"])) and not big
     m["platform"] = m["source"]
     m["client_country"] = CLIENT_COUNTRY.get(m["source"]) or m.get("location") or "See posting"
     m["reply_how"] = REPLY_HOW.get(m["source"], BOARD_REPLY)

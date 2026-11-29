@@ -5,7 +5,12 @@ Clients are usually founders or small teams; you reply by email (free).
 import re
 
 from ..normalize import job, strip_html
-from .hn import ITEM, LATEST
+import logging
+
+from .hn import ITEM
+
+LATEST = "https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&query=freelancer&hitsPerPage=10"
+log = logging.getLogger("jobseeker")
 
 SEEKING_RE = re.compile(r"seeking\s+freelancer", re.I)
 LOC_RE = re.compile(r"(?:location|based in)\s*:?\s*([^|<\n]{2,60})", re.I)
@@ -14,7 +19,7 @@ LOC_RE = re.compile(r"(?:location|based in)\s*:?\s*([^|<\n]{2,60})", re.I)
 def latest_thread_id(data) -> str | None:
     for h in data.get("hits", []):
         t = (h.get("title") or "").lower()
-        if "freelancer?" in t and "seeking freelancer" in t:
+        if "freelancer" in t and "seeking" in t:
             return h.get("objectID")
     return None
 
@@ -23,8 +28,8 @@ def parse_thread(data) -> list[dict]:
     out = []
     for c in data.get("children", []):
         text = c.get("text") or ""
-        first = strip_html(text.split("<p>")[0])
-        if not SEEKING_RE.search(first):
+        first = strip_html(text.split("<p>")[0])[:300]
+        if not SEEKING_RE.search(first[:60]):
             continue
         rest = SEEKING_RE.sub("", first).strip(" |:-–")
         parts = [p.strip() for p in re.split(r"\s*\|\s*", rest) if p.strip()]
@@ -46,5 +51,9 @@ def parse_thread(data) -> list[dict]:
 def fetch(http) -> list[dict]:
     tid = latest_thread_id(http.get_json(LATEST))
     if not tid:
+        log.info("hn_freelance: no 'Seeking freelancer' thread found")
         return []
-    return parse_thread(http.get_json(ITEM.format(id=tid)))
+    data = http.get_json(ITEM.format(id=tid))
+    out = parse_thread(data)
+    log.info("hn_freelance: thread %s has %d comments, %d seeking a freelancer", tid, len(data.get("children", [])), len(out))
+    return out

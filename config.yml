@@ -109,6 +109,7 @@ min_salary: 0
 missions:
   max_age_days: 14          # fresh missions only: clients pick fast
   quick_win_max_eur: 1000   # fixed budgets up to this count as a "quick win"
+  min_budget_eur: 50        # hide fixed-price missions paying less than this (unknown budgets are kept)
   # A mission is kept if it mentions one of these (title counts double).
   infra_keywords: [devops, sysadmin, server, serveur, vps, docker, kubernetes, k8s, aws, azure, gcp,
                    google cloud, cloud, linux, nginx, apache, ci/cd, pipeline, deploy, déploiement,
@@ -119,4 +120,6 @@ missions:
   # ...and dropped if its title mentions one of these.
   exclude_keywords: [logo, graphic design, graphiste, rédaction, redaction, copywriting, traduction,
                      translation, community manager, video, vidéo, montage, illustration, data entry,
-                     saisie, seo only, voice over, tiktok, instagram]
+                     saisie, seo only, voice over, tiktok, instagram, training, trainer, mentor,
+                     tutor, tutoring, course, formation, cours, trading bot, crypto, nft, game, jeu,
+                     android app, ios app, mobile app]
