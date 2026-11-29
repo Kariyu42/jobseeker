@@ -26,9 +26,12 @@
           <p id="updated" class="muted tiny">Loading…</p>
         </div>
       </div>
+      <div class="top-actions">
+      <button id="langBtn" class="icon-btn lang" aria-label="Switch language" title="Switch language">FR</button>
       <button id="themeBtn" class="icon-btn" aria-label="Toggle theme" title="Toggle light / dark">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
       </button>
+      </div>
     </div>
   </header>
 
@@ -37,7 +40,7 @@
     <button data-view="missions"><span aria-hidden="true">💼</span>Missions</button>
     <button data-view="tracker"><span aria-hidden="true">📋</span>Tracker <b id="trkBadge" class="badge" hidden></b></button>
     <button data-view="countries"><span aria-hidden="true">🌍</span>Countries</button>
-    <button data-view="settings"><span aria-hidden="true">⚙️</span>Settings</button>
+    <button data-view="settings"><span aria-hidden="true">👤</span>Profile</button>
   </nav>
 
   <main>
@@ -58,6 +61,7 @@
         <div class="pills" id="expPills" role="radiogroup" aria-label="Experience asked">
           <span class="pills-label">🎓 Experience</span>
           <button data-exp="any" class="on">Any</button>
+          <button data-exp="junior">🌱 Junior-friendly</button>
           <button data-exp="reach">Within reach</button>
           <button data-exp="3">≤ 3 yrs</button>
           <button data-exp="5">≤ 5 yrs</button>
@@ -149,12 +153,20 @@
           <input id="countryQ" type="search" placeholder="Search a country…" aria-label="Search a country">
         </label>
       </div>
+      <p class="small muted" id="rulesLangNote" hidden>Country rules are written in English for now.</p>
       <div id="countries" class="list"></div>
     </section>
 
     <!-- SETTINGS -->
     <section id="view-settings" class="view" aria-label="Settings">
-      <div class="page-head"><h2>Settings</h2></div>
+      <div class="page-head"><h2>Profile</h2></div>
+      <div class="panel" id="gapPanel">
+        <h3>Skills employers ask for</h3>
+        <p class="small muted" id="gapNote"></p>
+        <div id="gap"></div>
+        <p class="small muted">Learned one? Add it to config.yml → skills and the next fetch uses it.</p>
+      </div>
+      <h3 class="group">Settings</h3>
       <div class="panel">
         <h3>Move your tracker between phone & laptop</h3>
         <p class="muted small">Your saved and applied jobs live in this browser. Copy them across with a file, or turn on free auto-sync below.</p>
@@ -206,17 +218,17 @@
       <div class="band">
         <div class="avatar" aria-hidden="true"></div>
         <div class="grow">
-          <p class="co"></p>
+          <p class="co" data-noi18n></p>
           <p class="when"></p>
         </div>
         <div class="ring" title="Match score"><span></span></div>
       </div>
       <div class="body">
-        <h3 class="title"></h3>
+        <h3 class="title" data-noi18n></h3>
         <div class="badges"></div>
       </div>
       <div class="foot">
-        <span class="src"></span>
+        <span class="src" data-noi18n></span>
         <button type="button" class="save-mini" aria-label="Save">☆</button>
       </div>
     </article>
@@ -234,6 +246,7 @@
     </div>
   </div>
 
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

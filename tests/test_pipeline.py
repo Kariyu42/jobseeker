@@ -12,6 +12,8 @@ from fetcher.normalize import job
 def no_network_missions(monkeypatch):
     """Tests replace the sources they need; mission feeds default to none (no real HTTP)."""
     monkeypatch.setattr(sources, "MISSIONS", {})
+    monkeypatch.setattr(main, "check_links", lambda items, now, max_checks=300: {"checked": 0, "closed": 0, "unknown": 0})
+    monkeypatch.delenv("NTFY_TOPIC", raising=False)
 
 
 def fake_jobs():

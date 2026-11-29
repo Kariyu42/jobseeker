@@ -139,6 +139,7 @@ Clients buy outcomes, not hours. Offer clear packages:
 ### Platforms without a feed (set email alerts instead)
 - **Malt** (France's main freelance platform): create a profile, add DevOps/cloud skills, and turn on mission alerts.
 - **Upwork:** its RSS feeds were discontinued in August 2024. Use its saved searches and email alerts.
+- **Free-Work** (free-work.com, French IT freelance and jobs): it has many DevOps missions but no public feed. Create an account and turn on its email alerts for "DevOps".
 - **LinkedIn:** search "freelance DevOps" or "mission DevOps", filter by Remote, and save the search with alerts on.
 
 **Costs to know:**

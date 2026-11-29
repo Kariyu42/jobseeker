@@ -35,6 +35,13 @@ jobs:
 
       - name: Fetch, filter and score jobs
         run: python -m fetcher.main
+        env:
+          # all optional: features are skipped when a secret is missing
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          FT_CLIENT_ID: ${{ secrets.FT_CLIENT_ID }}
+          FT_CLIENT_SECRET: ${{ secrets.FT_CLIENT_SECRET }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
 
       - name: Commit updated jobs.json
         run: |
