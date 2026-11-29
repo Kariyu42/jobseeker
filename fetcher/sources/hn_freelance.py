@@ -12,16 +12,19 @@ from .hn import ITEM
 LATEST = "https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&query=freelancer&hitsPerPage=10"
 log = logging.getLogger("jobseeker")
 
-SEEKING_RE = re.compile(r"seeking\s+freelancer", re.I)
+SEEKING_RE = re.compile(r"seeking\s+(?:a\s+)?freelancers?|hiring\s+(?:a\s+)?freelancers?|looking\s+for\s+(?:a\s+)?freelancers?", re.I)
 LOC_RE = re.compile(r"(?:location|based in)\s*:?\s*([^|<\n]{2,60})", re.I)
 
 
 def latest_thread_id(data) -> str | None:
+    """Newest 'Freelancer? Seeking freelancer?' thread among the hits."""
+    best = None
     for h in data.get("hits", []):
         t = (h.get("title") or "").lower()
         if "freelancer" in t and "seeking" in t:
-            return h.get("objectID")
-    return None
+            if best is None or (h.get("created_at_i") or 0) > (best.get("created_at_i") or 0):
+                best = h
+    return best.get("objectID") if best else None
 
 
 def parse_thread(data) -> list[dict]:
@@ -29,7 +32,7 @@ def parse_thread(data) -> list[dict]:
     for c in data.get("children", []):
         text = c.get("text") or ""
         first = strip_html(text.split("<p>")[0])[:300]
-        if not SEEKING_RE.search(first[:60]):
+        if not SEEKING_RE.search(first[:150]):
             continue
         rest = SEEKING_RE.sub("", first).strip(" |:-–")
         parts = [p.strip() for p in re.split(r"\s*\|\s*", rest) if p.strip()]
@@ -55,5 +58,6 @@ def fetch(http) -> list[dict]:
         return []
     data = http.get_json(ITEM.format(id=tid))
     out = parse_thread(data)
-    log.info("hn_freelance: thread %s has %d comments, %d seeking a freelancer", tid, len(data.get("children", [])), len(out))
+    log.info("hn_freelance: thread %s (%s) has %d comments, %d seeking a freelancer",
+             tid, data.get("title", "?"), len(data.get("children", [])), len(out))
     return out
