@@ -107,3 +107,28 @@ def extract(text: str, title: str = "", tags=()) -> dict:
         return {"min": lo, "max": hi, "label": _label(lo, hi, False), "source": "posting"}
     lo, hi = estimate(title, tags)
     return {"min": lo, "max": hi, "label": _label(lo, hi, True), "source": "estimated"}
+
+
+# --- junior-friendly -------------------------------------------------------------
+JUNIOR_TEXT_RE = re.compile(
+    r"\b(junior|entry[- ]level|graduate|early[- ]career|young professional|"
+    r"no (?:prior |previous )?experience (?:required|needed)|we(?:'ll| will) train you|"
+    r"débutants? acceptés?|débutant\(e\)s? accepté|jeunes? diplômé|première expérience|"
+    r"berufseinsteiger|einsteiger)\b", re.I)
+NOT_REALLY_RE = re.compile(r"(mentor|coach|lead|manag|support|guide)\w*\s+(?:\w+\s+){0,2}$", re.I)
+
+
+def junior_flag(text: str, title: str, exp: dict | None) -> tuple[bool, str]:
+    """Is this realistic for ~2 years of experience? Returns (flag, short reason)."""
+    if exp and exp.get("min", 0) >= 4:
+        return False, ""
+    if exp and exp.get("source") == "posting" and exp.get("min", 99) <= 2:
+        return True, f"posting asks {exp['label']}"
+    if exp and exp.get("source") == "estimated" and exp.get("min", 99) == 0:
+        return True, "junior / entry-level title"
+    for m in JUNIOR_TEXT_RE.finditer(f"{title}\n{text or ''}"):
+        before = (f"{title}\n{text or ''}")[max(0, m.start() - 30):m.start()]
+        if NOT_REALLY_RE.search(before):  # "mentor junior engineers" is not a junior role
+            continue
+        return True, f"says “{m.group(0)}”"
+    return False, ""

@@ -416,3 +416,20 @@ textarea.tpl { font-size: 13.5px; line-height: 1.45; min-height: 170px; }
   .dtop { padding-top: 12px; border-radius: 22px 22px 0 0; }
   .dbar { border-radius: 0 0 22px 22px; }
 }
+
+/* ---------- language button, junior badge, skill-gap bars ---------- */
+.top-actions { display: flex; gap: 8px; align-items: center; }
+.icon-btn.lang { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; color: var(--text-2); }
+.b.junior { background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+#gap h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 6px; }
+.gbar { margin: 8px 0 10px; }
+.gbar .gtop { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; }
+.gbar .track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 4px; }
+.gbar .track i { display: block; height: 100%; border-radius: 999px; }
+.gbar.have .track i { background: var(--ok); }
+.gbar.miss .track i { background: var(--warn); }
+.gbar.have b { color: var(--ok); } .gbar.miss b { color: var(--warn); }
+.gbar p { margin: 3px 0 0; }
+ul.tips { margin: 10px 0 0; padding-left: 18px; color: var(--text-2); }
+ul.tips li { margin: 4px 0; }
+.dsec .btns .btn { font-size: 13px; }

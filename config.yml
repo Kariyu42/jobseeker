@@ -81,6 +81,9 @@ title_include:
   - observability
   - production engineer
   - automation engineer
+  # French titles (France Travail / Adzuna)
+  - ingénieur (?:système|systèmes|cloud|infrastructure|production|d'exploitation)
+  - administrateur (?:système|systèmes|linux|infrastructure)
 
 # ...and is dropped if the title matches any of these.
 title_exclude:
@@ -123,3 +126,17 @@ missions:
                      saisie, seo only, voice over, tiktok, instagram, training, trainer, mentor,
                      tutor, tutoring, course, formation, cours, trading bot, crypto, nft, game, jeu,
                      android app, ios app, mobile app]
+
+# ---------------------------------------------------------------------------
+# Phone alerts via ntfy.sh (free). Needs the repository secret NTFY_TOPIC.
+# ---------------------------------------------------------------------------
+alerts:
+  min_job_score: 75        # only jobs that can hire you, this good or better
+  max_items: 5             # lines in one notification
+  quiet_hours: "23:00-07:00"
+  timezone: Europe/Paris
+
+# Hide postings whose page says they're closed (checked at most once a day each).
+link_check:
+  enabled: true
+  max_per_run: 300

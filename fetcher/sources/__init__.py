@@ -1,5 +1,5 @@
 """Each source module exposes `fetch(http) -> list[dict]` built with normalize.job()."""
-from . import arbeitnow, codeur, freelancer, himalayas, hn, hn_freelance, jobicy, remoteok, remotive, weworkremotely, workingnomads
+from . import adzuna, arbeitnow, codeur, francetravail, freelancer, himalayas, hn, hn_freelance, jobicy, remoteok, remotive, weworkremotely, workingnomads
 
 ALL = {
     "remoteok": remoteok.fetch,
@@ -10,6 +10,9 @@ ALL = {
     "weworkremotely": weworkremotely.fetch,
     "workingnomads": workingnomads.fetch,
     "hackernews": hn.fetch,
+    # French sources: need free API keys (repository secrets); skipped when absent
+    "francetravail": francetravail.fetch,
+    "adzuna": adzuna.fetch,
 }
 
 # Freelance mission feeds (short projects). Contract/freelance roles from the job

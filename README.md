@@ -9,6 +9,7 @@ A personal job finder for **remote DevOps / SRE / Platform / Cloud** roles that 
 - 📋 **Tracker**: Saved → Applied → Interview → Offer / Rejected, with notes and ⏰ follow-up reminders after 7 days.
 - 📱 Installable app (PWA) that works offline. Sync between phone and laptop with export/import, or free auto-sync through a private GitHub Gist.
 - 💼 **Freelance missions** for fast first income: Codeur.com (France), Freelancer.com, Hacker News "Seeking freelancer", plus contract roles. Each shows budget, a ⚡ quick-win flag and a ready-to-send reply template.
+- 🌱 Junior-friendly filter, 🔒 closed postings hidden automatically, 📊 skill-gap report (Profile tab), ✉️ ready-to-send cover notes + LinkedIn/Glassdoor searches per job, 🇫🇷/🇬🇧 language switch, 📲 optional phone alerts.
 - 👆 Compact cards; tap one for a full detail page (where you can live, experience, salary or budget, description, how to reply).
 - 📘 [GUIDE.md](GUIDE.md): the strategy for why remote applications get no reply and what to do about it.
 
@@ -32,6 +33,18 @@ GitHub Actions (free, every 6h)                GitHub Pages (free)
 5. **On your phone**, open that URL:
    - iPhone: Safari → Share → *Add to Home Screen*
    - Android: Chrome menu → *Install app*
+
+## Optional extras (free, ~10 minutes)
+
+All of these use **repository secrets**: GitHub → your repo → Settings → Secrets and variables → Actions → **New repository secret**. Until a secret exists, that feature is simply skipped.
+
+| Feature | What to do | Secrets |
+|---|---|---|
+| 📲 **Phone alerts** for new quick-win missions and top jobs | 1. Install the free **ntfy** app (Android / iOS).<br>2. Tap **+** and subscribe to a long random topic name, e.g. `jobseeker-<random letters>`. Anyone who knows the name can read it, so keep it secret.<br>3. Add the same name as a secret. | `NTFY_TOPIC` |
+| 🇫🇷 **France Travail** offers (télétravail) | 1. Create a free account on francetravail.io.<br>2. Create an application and subscribe it to **"API Offres d'emploi v2"**.<br>3. Copy the client ID and secret. | `FT_CLIENT_ID`, `FT_CLIENT_SECRET` |
+| 🇫🇷 **Adzuna** France offers | Create a free account on developer.adzuna.com and copy your app ID and key. | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` |
+
+Alerts arrive at most once per run (every 6 hours), only when something new and good appeared. Nothing is sent during quiet hours (23:00–07:00 Paris time); those items come in the next alert. Tune it in `config.yml → alerts`.
 
 ## Personalise
 

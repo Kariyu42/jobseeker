@@ -20,7 +20,10 @@ import yaml
 
 from . import sources
 from .dedupe import dedupe
-from .experience import extract as extract_experience
+from .experience import extract as extract_experience, junior_flag
+from .linkcheck import check_links
+from .notify import send_digest
+from .skillgap import report as skill_gap
 from .missions import enrich_mission, is_contract, process_missions
 from .location import classify
 from .normalize import salary_max
@@ -108,6 +111,7 @@ def enrich(j: dict, cfg: dict, now: datetime) -> bool:
         full = j.get("_fulltext")
         if full or not j.get("experience"):  # kept old jobs keep what was read from their full text
             j["experience"] = extract_experience(full or j.get("description", ""), j["title"], j.get("tags", []))
+        j["junior_friendly"], j["junior_reason"] = junior_flag(full or j.get("description", ""), j["title"], j["experience"])
         j["score"], j["skills"] = score(j, cfg, now)
         return True
     except Exception as e:
@@ -129,6 +133,9 @@ def merge_history(fresh: list[dict], previous: dict, cfg: dict, now: datetime, f
     for j in fresh:
         old = prev.get(j["id"])
         j["first_seen"] = old["first_seen"] if old else now_s
+        for k in ("link_checked_at", "closed"):  # keep the daily link-check result
+            if old and old.get(k):
+                j[k] = old[k]
         j["last_seen"] = now_s
         j["active"] = True
         out[j["id"]] = j
@@ -187,6 +194,10 @@ def run(only: list[str] | None = None, out_path: Path = OUT) -> dict:
     jobs = merge_history(fresh, previous, cfg, now, failed)
     missions = merge_history(fresh_missions, previous, cfg, now, failed, key="missions",
                              enrich_fn=enrich_mission, max_age=cfg.get("missions", {}).get("max_age_days", 14))
+    gap = skill_gap(jobs, cfg)  # uses the full text while we still have it
+    lc = cfg.get("link_check", {})
+    links = check_links(jobs + missions, now, lc.get("max_per_run", 300)) if lc.get("enabled", True) \
+        else {"checked": 0, "closed": 0, "unknown": 0}
     for j in jobs + missions:
         j.pop("_fulltext", None)
 
@@ -204,7 +215,12 @@ def run(only: list[str] | None = None, out_path: Path = OUT) -> dict:
                            "infra": sum(m["category"] == "infra" for m in missions),
                            "website": sum(m["category"] == "website" for m in missions)},
         "missions": missions,
+        "skill_gap": gap,
+        "link_check": {**links, "closed_total": sum(bool(x.get("closed")) for x in jobs + missions)},
+        "junior_count": sum(bool(j.get("junior_friendly")) and j["eligibility"] == "eligible" for j in jobs),
     }
+    alert = send_digest(data, previous, cfg, now)
+    log.info("alerts: %s", alert["reason"])
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     log.info("wrote %d jobs (%s) and %d missions (%s) -> %s", len(jobs), data["counts"],
