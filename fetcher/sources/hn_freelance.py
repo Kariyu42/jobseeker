@@ -6,6 +6,7 @@ import re
 
 from ..normalize import job, strip_html
 import logging
+import time
 
 from .hn import ITEM
 
@@ -52,7 +53,12 @@ def parse_thread(data) -> list[dict]:
 
 
 def fetch(http) -> list[dict]:
-    tid = latest_thread_id(http.get_json(LATEST))
+    hits = http.get_json(LATEST)
+    tid = latest_thread_id(hits)
+    newest = max((h.get("created_at_i") or 0 for h in hits.get("hits", [])), default=0)
+    if tid and time.time() - newest > 45 * 86400:
+        log.info("hn_freelance: newest 'Seeking freelancer' thread is older than 45 days; skipping")
+        return []
     if not tid:
         log.info("hn_freelance: no 'Seeking freelancer' thread found")
         return []

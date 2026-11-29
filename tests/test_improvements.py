@@ -64,7 +64,7 @@ def test_check_links_daily_and_skips():
     probe = lambda u: (404, u, "") if u.endswith("/1") else (403, u, "")
     s = check_links(items, NOW, probe=probe)
     assert s == {"checked": 2, "closed": 1, "unknown": 1}
-    assert items[0]["closed"] and "link_checked_at" not in items[3]  # unknown -> retried next run
+    assert items[0]["closed"] and not items[3].get("closed") and items[3]["link_checked_at"]  # unknown -> retried tomorrow
 
 
 # ---------- alerts ----------
