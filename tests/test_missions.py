@@ -17,7 +17,7 @@ CFG = {"skills": {"docker": 2, "aws": 2, "linux": 2, "wordpress": 1}}
     ("Need help (Budget: $30 - $250 USD, Jobs: Linux)", "$30–$250", 230, False),
     ("Budget: $15 - $25 USD / hour", "$15–$25/h", 23, True),
     ("Budget: €8 - €30 EUR", "€8–€30", 30, False),
-    ("Budget: ₹600 - ₹1500 INR", "₹600–₹1 500", 16, False),
+    ("Budget: ₹600 - ₹1500 INR", "₹600–₹1 500 (≈ €7–€16)", 16, False),
 ])
 def test_parse_budget(text, label, eur, hourly):
     b = parse_budget(text)
@@ -93,3 +93,40 @@ def test_hn_freelance_parser():
     ]}
     (j,) = hn_freelance.parse_thread(data)
     assert j["title"] == "DevOps to set up CI/CD on AWS" and j["location"] == "Remote"
+
+
+@pytest.mark.parametrize("title,desc,keep", [
+    ("Build Mac US Stock Trading Bot", "Python, deploy on AWS cloud server with docker", False),
+    ("Hands-On AWS Azure DevOps Training", "teach me", False),
+    ("Créer une IA personnelle", "hébergée sur un serveur", False),
+    ("Python API for CRM-Email Sync", "runs on AWS", False),
+    ("Need help with my website", "WordPress site on OVH, SSL broken, nginx", True),
+    ("Configurer un VPS pour mon application", "", True),
+])
+def test_relevance_on_real_examples(title, desc, keep):
+    assert enrich_mission(mk(title, desc), CFG, NOW) is keep
+
+
+def test_quick_win_is_selective():
+    small_but_vague = mk("Backend Enhancement & AWS Optimization", "Budget: $30 - $250 USD")
+    fix = mk("Fix 502 error on nginx server", "Budget: $30 - $250 USD")
+    big_fix = mk("Migrate our whole platform to Kubernetes", "Budget : 10 000 € à 30 000 €")
+    for m in (small_but_vague, fix, big_fix):
+        enrich_mission(m, CFG, NOW)
+    assert (small_but_vague["quick_win"], fix["quick_win"], big_fix["quick_win"]) == (False, True, False)
+
+
+def test_inr_budget_shows_euro_approx():
+    assert parse_budget("Budget: ₹12500 - ₹37500 INR")["label"] == "₹12 500–₹37 500 (≈ €138–€412)"
+
+
+def test_tiny_budgets_dropped():
+    assert not enrich_mission(mk("Quick WordPress fix", "Budget: ₹100 - ₹400 INR"), CFG, NOW)
+    assert enrich_mission(mk("Quick WordPress fix", "no budget given"), CFG, NOW)
+
+
+def test_home_country_clients_get_a_bonus():
+    cfg = {**CFG, "me": {"home_country": "France"}}
+    fr, ww = mk("Migration de site internet", "Budget : Moins de 500 €"), mk("Migration de site internet ", "Budget : Moins de 500 €", source="freelancer")
+    enrich_mission(fr, cfg, NOW); enrich_mission(ww, cfg, NOW)
+    assert fr["client_country"] == "France" and fr["score"] == ww["score"] + 8
