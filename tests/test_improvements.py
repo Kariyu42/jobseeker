@@ -144,3 +144,32 @@ def test_sources_skip_without_keys(monkeypatch):
     for k in ("FT_CLIENT_ID", "FT_CLIENT_SECRET", "ADZUNA_APP_ID", "ADZUNA_APP_KEY"):
         monkeypatch.delenv(k, raising=False)
     assert francetravail.fetch(None) == [] and adzuna.fetch(None) == []
+
+
+def test_francetravail_login_falls_back_and_reports(monkeypatch):
+    monkeypatch.setenv("FT_CLIENT_ID", "id"); monkeypatch.setenv("FT_CLIENT_SECRET", "secret")
+
+    class R:
+        def __init__(self, code, body): self.status_code, self._b, self.ok = code, body, code < 400
+        def json(self): return self._b
+        def raise_for_status(self): pass
+
+    scopes = []
+
+    class S:
+        def post(self, url, data, timeout):
+            scopes.append(data["scope"])
+            return R(400, {"error": "invalid_scope", "error_description": "bad"}) if "o2dsoffre" in data["scope"] else R(200, {"access_token": "tok"})
+        def get(self, url, params, headers, timeout):
+            assert headers["Authorization"] == "Bearer tok"
+            return R(200, {"resultats": []})
+
+    class H: s = S()
+    assert francetravail.fetch(H()) == [] and scopes[:2] == ["api_offresdemploiv2 o2dsoffre", "api_offresdemploiv2"]
+
+    class S2(S):
+        def post(self, url, data, timeout): return R(400, {"error": "invalid_client", "error_description": "nope"})
+
+    class H2: s = S2()
+    with pytest.raises(RuntimeError, match="invalid_client"):
+        francetravail.fetch(H2())
