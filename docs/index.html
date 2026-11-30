@@ -139,7 +139,40 @@
         <h2>Your applications</h2>
         <p class="muted small">Tap a stage to filter. Jobs with no reply after 7 days get a ⏰ follow-up reminder.</p>
       </div>
+      <div class="panel queue-panel" id="queuePanel">
+        <div class="qhead">
+          <h3>⚡ Apply session</h3>
+          <span class="muted small" id="queueCount"></span>
+        </div>
+        <p class="small muted">Queue jobs and missions, then go through them one by one: your message is filled in, copied and the posting opens. You review and send; the app logs it.</p>
+        <div id="queueList" class="qlist"></div>
+        <div class="btns">
+          <button id="qAddSaved" class="btn">☆ Add saved</button>
+          <button id="qAddTop" class="btn">✨ Add my top 10</button>
+          <button id="qClear" class="btn ghost">Clear</button>
+          <button id="qStart" class="btn primary">▶ Start applying</button>
+        </div>
+        <p class="small" id="queueWarn"></p>
+      </div>
       <div id="pipeline" class="pipeline"></div>
+      <div class="row trk-tools">
+        <div class="seg small-seg" id="trkViewSeg" role="radiogroup" aria-label="View">
+          <button data-tview="table">▦ Table</button>
+          <button data-tview="cards">▤ Cards</button>
+        </div>
+        <label class="search grow">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4"/></svg>
+          <input id="trkQ" type="search" placeholder="Search applications…" aria-label="Search applications">
+        </label>
+        <div class="pills" id="trkTypePills" role="radiogroup" aria-label="Type">
+          <button data-ttype="all">All</button>
+          <button data-ttype="job">🔎 Jobs</button>
+          <button data-ttype="mission">💼 Missions</button>
+          <button data-ttype="due">⏰ Follow-up due</button>
+        </div>
+        <button id="csvBtn" class="btn">⬇ Export CSV</button>
+      </div>
+      <p class="small muted" id="trkSummary"></p>
       <div id="tracker" class="list"></div>
     </section>
 
@@ -160,6 +193,33 @@
     <!-- SETTINGS -->
     <section id="view-settings" class="view" aria-label="Settings">
       <div class="page-head"><h2>Profile</h2></div>
+      <div class="panel" id="mePanel">
+        <h3>✍️ My details (for your messages)</h3>
+        <p class="small muted">Used to fill in your application messages. Stored only in this browser (and in your private sync), never in the public repo.</p>
+        <p class="small" id="meStatus"></p>
+        <div class="form-grid">
+          <label class="stack">Full name <input data-me="name" type="text" autocomplete="name" placeholder="Prénom Nom"></label>
+          <label class="stack">Email <input data-me="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+          <label class="stack">Phone (optional) <input data-me="phone" type="tel" autocomplete="tel"></label>
+          <label class="stack">City <input data-me="city" type="text" placeholder="Paris"></label>
+          <label class="stack">LinkedIn URL <input data-me="linkedin" type="url" placeholder="https://linkedin.com/in/…"></label>
+          <label class="stack">Portfolio / GitHub URL <input data-me="portfolio" type="url" placeholder="https://github.com/…"></label>
+          <label class="stack">CV link (PDF / Google Drive) <input data-me="cv" type="url" placeholder="https://…"></label>
+          <label class="stack">Availability <input data-me="availability" type="text" placeholder="immediately / from 1 January"></label>
+          <label class="stack wide">One-line headline <input data-me="headline" type="text" placeholder="DevOps engineer (Kubernetes, Terraform, AWS)"></label>
+          <label class="stack wide">Your best result, with a number <input data-me="achievement" type="text" placeholder="built a CI/CD pipeline that cut deploy time from 40 to 6 minutes"></label>
+          <label class="stack">Day rate for missions (optional) <input data-me="rate" type="text" placeholder="350 €/day"></label>
+        </div>
+        <details class="tpl-edit">
+          <summary>Edit message templates</summary>
+          <p class="small muted">Placeholders: {name} {headline} {achievement} {availability} {rate} {city} {email} {phone} {linkedin} {portfolio} {cv} {title} {company} {skills} {years}. A line whose placeholder is empty is left out.</p>
+          <label class="stack">Job · English <textarea data-tpl="job_en" rows="8"></textarea></label>
+          <label class="stack">Job · French <textarea data-tpl="job_fr" rows="8"></textarea></label>
+          <label class="stack">Mission · English <textarea data-tpl="mission_en" rows="7"></textarea></label>
+          <label class="stack">Mission · French <textarea data-tpl="mission_fr" rows="7"></textarea></label>
+          <button id="tplReset" class="btn ghost">↺ Reset templates</button>
+        </details>
+      </div>
       <div class="panel" id="gapPanel">
         <h3>Skills employers ask for</h3>
         <p class="small muted" id="gapNote"></p>
@@ -233,6 +293,19 @@
       </div>
     </article>
   </template>
+
+  <!-- Apply session -->
+  <div id="session" class="detail" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+      <div class="dtop">
+        <button type="button" class="icon-btn" id="sClose" aria-label="Close">✕</button>
+        <span class="small" id="sProgress"></span>
+        <div class="sprog"><i id="sBar"></i></div>
+      </div>
+      <div id="sBody"></div>
+      <div class="dbar" id="sBar2"></div>
+    </div>
+  </div>
 
   <!-- Detail page (job or mission) -->
   <div id="detail" class="detail" hidden>

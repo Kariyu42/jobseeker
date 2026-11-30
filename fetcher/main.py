@@ -20,6 +20,7 @@ import yaml
 
 from . import sources
 from .dedupe import dedupe
+from .contacts import find_contact_email
 from .experience import extract as extract_experience, junior_flag
 from .linkcheck import check_links
 from .notify import send_digest
@@ -112,6 +113,9 @@ def enrich(j: dict, cfg: dict, now: datetime) -> bool:
         if full or not j.get("experience"):  # kept old jobs keep what was read from their full text
             j["experience"] = extract_experience(full or j.get("description", ""), j["title"], j.get("tags", []))
         j["junior_friendly"], j["junior_reason"] = junior_flag(full or j.get("description", ""), j["title"], j["experience"])
+        found = find_contact_email(full or j.get("description", ""))
+        if found or full:
+            j["contact_email"] = found
         j["score"], j["skills"] = score(j, cfg, now)
         return True
     except Exception as e:

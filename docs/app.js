@@ -20,7 +20,7 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
   let store = load(KEY, { v: 1, items: {} });
-  let prefs = Object.assign({ elig: "eligible", sort: "score", age: "0", source: "", minScore: 0, hideTracked: true, newOnly: false, includeMove: true, exp: "any", whereOnly: "", mcat: "all", mage: "0", mplatform: "", mfocus: "", theme: "" }, load(PREF_KEY, {}));
+  let prefs = Object.assign({ elig: "eligible", sort: "score", age: "0", source: "", minScore: 0, hideTracked: true, newOnly: false, includeMove: true, exp: "any", whereOnly: "", mcat: "all", mage: "0", mplatform: "", mfocus: "", ttype: "all", tview: "", tsort: null, theme: "" }, load(PREF_KEY, {}));
   let sync = load(SYNC_KEY, { token: "", gistId: "", last: "" });
   const lastVisit = load(SEEN_KEY, null);
   let data = { jobs: [], missions: [] };
@@ -39,6 +39,7 @@
     return new Date(iso).toLocaleDateString();
   }
   function toast(msg) {
+    $$(".toast").forEach(old => old.remove());
     const box = document.createElement("div");
     box.className = "toast"; box.textContent = t(msg); document.body.append(box);
     setTimeout(() => box.remove(), 2200);
@@ -61,12 +62,12 @@
 
   // ---------- tracker state ----------
   const item = (id) => { const it = store.items[id]; return it && it.status !== "removed" ? it : null; };
-  function setStatus(job, status) {
+  function setStatus(job, status, extra = {}) {
     const prev = store.items[job.id] || {};
-    const it = Object.assign({}, prev, {
+    const it = Object.assign({}, prev, extra, {
       status, updated_at: now(),
       job: prev.job || { title: job.title, company: job.company, url: job.url, eligibility: job.eligibility, elig_reason: job.elig_reason,
-        salary: job.salary || (job.budget && job.budget.label) || "", kind: job.kind || "job" },
+        salary: job.salary || (job.budget && job.budget.label) || "", kind: job.kind || "job", source: job.source || "" },
     });
     if (status === "applied" && !it.applied_at) it.applied_at = now();
     store.items[job.id] = it;
@@ -133,7 +134,9 @@
   }
   function changed() {
     save(PREF_KEY, prefs);
-    if ($("#view-missions").classList.contains("active")) renderMissions(); else renderJobs();
+    if ($("#view-missions").classList.contains("active")) renderMissions();
+    else if ($("#view-tracker").classList.contains("active")) renderTracker();
+    else renderJobs();
   }
 
   const isNew = (j) => lastVisit ? j.first_seen > lastVisit : days(j.first_seen) < 1;
@@ -350,9 +353,6 @@
     renderDetail(m[1], x);
   }
 
-  const replyTemplate = (m) => m.source === "codeur"
-    ? `Bonjour,\n\nJ'ai lu votre projet « ${m.title} ». Je suis ingénieur DevOps (Linux, Docker, cloud, CI/CD) et je peux m'en occuper rapidement.\n\nConcrètement, je ferais : [1–2 phrases sur votre approche].\nDélai : [X jours]. Prix fixe proposé : [montant] €.\nExemples de réalisations : [lien GitHub / portfolio].\n\nBonne journée,\n[Prénom]`
-    : `Hi,\n\nI read your project "${m.title}". I'm a DevOps engineer (Linux, Docker, cloud, CI/CD) and can take care of it quickly.\n\nMy approach: [1–2 sentences].\nTimeline: [X days]. Fixed price: [amount].\nExamples of my work: [GitHub / portfolio link].\n\nBest,\n[First name]`;
 
   function renderDetail(kind, x) {
     const body = $("#dBody");
@@ -411,9 +411,9 @@
     }
     if (kind === "mission") {
       const tpl = el("textarea", { class: "tpl", rows: "8", "aria-label": "Reply template" });
-      tpl.value = replyTemplate(x);
+      tpl.value = fillMessage(x, "mission");
       parts.push(sec("✉️ How to reply", el("p", { class: "small" }, x.reply_how || ""),
-        el("p", { class: "small muted" }, "A short, specific first message wins. Fill in the brackets:"), tpl,
+        el("p", { class: "small muted" }, missingNote()), tpl,
         el("div", { class: "btns" }, el("button", { class: "btn", onclick: async () => {
           try { await navigator.clipboard.writeText(tpl.value); toast("Copied"); } catch { tpl.select(); toast("Select & copy the text"); }
         } }, "📋 Copy reply"))));
@@ -522,26 +522,18 @@
     const hits = ((x.description || "").slice(0, 1500).match(FR_WORDS) || []).length;
     return hits >= 8 || x.source === "francetravail" || /\b(H\/F|F\/H)\b/.test(x.title);
   }
-  function coverNote(x) {
-    const p = data.profile || {};
-    const skills = (x.skills || []).slice(0, 4);
-    const sk = skills.length ? skills.join(", ") : "Linux, Docker, CI/CD";
-    if (isFrenchPosting(x)) {
-      return `Bonjour,\n\nJe vous contacte au sujet du poste « ${x.title} » chez ${x.company}. Ingénieur DevOps (${p.years_experience ?? 2} ans d'expérience en alternance et en stage, plus 4 ans de projets à l'école 42), je travaille au quotidien avec ${sk}.\n\nPar exemple : [1 réalisation concrète et chiffrée, ex. « pipeline CI/CD qui a réduit le temps de déploiement de 40 à 6 min »].\n\nJe suis basé en ${p.home_country || "France"} (CET) et disponible [date]. Mon portfolio : [lien GitHub].\n\nAu plaisir d'échanger,\n[Prénom Nom]`;
-    }
-    return `Hi,\n\nI'm reaching out about the ${x.title} role at ${x.company}. I'm a DevOps engineer (${p.years_experience ?? 2} years of apprenticeship + internship experience, plus 4 years of hands-on projects at 42 school) working daily with ${sk}.\n\nFor example: [one concrete result with a number, e.g. "built a CI/CD pipeline that cut deploy time from 40 to 6 min"].\n\nI'm based in ${p.home_country || "France"} (CET, happy to overlap with your hours) and available [date]. Portfolio: [GitHub link].\n\nBest regards,\n[First Last]`;
-  }
   function applyKit(x) {
     const tpl = el("textarea", { class: "tpl", rows: "9", "aria-label": "Reply template" });
-    tpl.value = coverNote(x);
+    tpl.value = fillMessage(x, "job");
     const q = encodeURIComponent;
     const link = (href, label) => el("a", { class: "btn", href, target: "_blank", rel: "noopener" }, label);
     const fr = isFrenchPosting(x) || /france/i.test(x.location || "");
     return el("section", { class: "dsec" }, el("h3", {}, "✉️ Apply smarter"),
-      el("p", { class: "small muted" }, "First message / cover note (edit the brackets):"), tpl,
+      missingNote(), tpl,
       el("div", { class: "btns" }, el("button", { class: "btn", onclick: async () => {
         try { await navigator.clipboard.writeText(tpl.value); toast("Copied"); } catch { tpl.select(); toast("Select & copy the text"); }
-      } }, "📋 Copy message")),
+      } }, "📋 Copy message"),
+        el("button", { class: "btn", onclick: () => { queueAdd([x.id]); toast("Added to apply queue"); } }, "➕ Add to apply queue")),
       el("p", { class: "small", style: "margin-top:12px" }, el("b", {}, "Find people to contact:")),
       el("div", { class: "btns" },
         link(`https://www.linkedin.com/search/results/people/?keywords=${q(x.company + " devops")}`, "Engineers on LinkedIn"),
@@ -570,6 +562,188 @@
       el("h4", {}, "Skills to learn next"), ...g.missing.slice(0, 8).map(s => bar(s, "miss")));
   }
 
+  // ---------- my details + message templates ----------
+  const DEFAULT_TPL = {
+    job_en: "Hi,\n\nI'm applying for the {title} role at {company}. I'm {name}, {headline}, with {years} years of professional experience (apprenticeship + internship) plus 4 years of hands-on projects at 42 school. I work daily with {skills}.\n\nA recent result: {achievement}.\n\nI'm based in {city} (CET, happy to overlap with your hours) and available {availability}.\nCV: {cv}\nPortfolio: {portfolio}\nLinkedIn: {linkedin}\n\nBest regards,\n{name}\n{phone}",
+    job_fr: "Bonjour,\n\nJe vous adresse ma candidature pour le poste « {title} » chez {company}. Je suis {name}, {headline}, avec {years} ans d'expérience professionnelle (alternance + stage) et 4 ans de projets concrets à l'école 42. Je travaille au quotidien avec {skills}.\n\nUne réalisation récente : {achievement}.\n\nJe suis basé à {city} et disponible {availability}.\nCV : {cv}\nPortfolio : {portfolio}\nLinkedIn : {linkedin}\n\nBien cordialement,\n{name}\n{phone}",
+    mission_en: "Hi,\n\nI read your project \"{title}\". I'm {name}, {headline}, and I can take care of it quickly.\n\nA recent result: {achievement}.\nRate: {rate}\nAvailable {availability}.\nPortfolio: {portfolio}\n\nHappy to discuss the details,\n{name}",
+    mission_fr: "Bonjour,\n\nJ'ai lu votre projet « {title} ». Je suis {name}, {headline}, et je peux m'en occuper rapidement.\n\nUne réalisation récente : {achievement}.\nTarif : {rate}\nDisponible {availability}.\nPortfolio : {portfolio}\n\nJe reste disponible pour en discuter,\n{name}",
+  };
+  const REQUIRED_ME = { name: "Full name", headline: "One-line headline", achievement: "Your best result, with a number", availability: "Availability" };
+  const me = () => store.me || (store.me = { fields: {}, tpl: {}, updated_at: "" });
+  const tplOf = (k) => (me().tpl && me().tpl[k]) || DEFAULT_TPL[k];
+  const missingMe = () => Object.keys(REQUIRED_ME).filter(k => !(me().fields[k] || "").trim());
+  function missingNote() {
+    const miss = missingMe();
+    return miss.length
+      ? el("p", { class: "small warn-txt" }, t("Fill in your details in Profile → My details to complete this message (missing: {m}).", { m: miss.map(k => t(REQUIRED_ME[k])).join(", ") }))
+      : el("p", { class: "small muted" }, t("Filled in from your details. Review, then send."));
+  }
+  function fillMessage(x, kind) {
+    const f = me().fields, p = data.profile || {};
+    const fr = isFrenchPosting(x) || x.source === "codeur";
+    const key = `${kind === "mission" ? "mission" : "job"}_${fr ? "fr" : "en"}`;
+    const skills = (x.skills || []).slice(0, 4);
+    const vars = { ...f, city: f.city || p.home_country || "", title: x.title || "", company: x.company || "",
+      skills: skills.length ? skills.join(", ") : "Linux, Docker, CI/CD", years: String(p.years_experience ?? 2) };
+    const lines = tplOf(key).split("\n").filter(line => {
+      const keys = [...line.matchAll(/\{(\w+)\}/g)].map(m => m[1]);
+      return keys.every(k => (vars[k] || "").toString().trim());  // drop lines whose info is missing
+    });
+    return lines.join("\n").replace(/\{(\w+)\}/g, (m, k) => vars[k]).replace(/\n{3,}/g, "\n\n").trim();
+  }
+  function renderMe() {
+    const m = me();
+    $$("#mePanel [data-me]").forEach(inp => { if (document.activeElement !== inp) inp.value = m.fields[inp.dataset.me] || ""; });
+    $$("#mePanel [data-tpl]").forEach(ta => { if (document.activeElement !== ta) ta.value = tplOf(ta.dataset.tpl); });
+    const miss = missingMe();
+    const st = $("#meStatus");
+    st.className = "small " + (miss.length ? "warn-txt" : "ok-txt");
+    st.textContent = miss.length ? t("Missing: {m}", { m: miss.map(k => t(REQUIRED_ME[k])).join(", ") }) : t("✓ Details complete");
+  }
+  let meTimer;
+  function bindMe() {
+    const saveSoon = () => { clearTimeout(meTimer); meTimer = setTimeout(() => { me().updated_at = now(); persist(); renderMe(); }, 400); };
+    $$("#mePanel [data-me]").forEach(inp => inp.addEventListener("input", () => { me().fields[inp.dataset.me] = inp.value.trim(); saveSoon(); }));
+    $$("#mePanel [data-tpl]").forEach(ta => ta.addEventListener("input", () => { me().tpl = me().tpl || {}; me().tpl[ta.dataset.tpl] = ta.value; saveSoon(); }));
+    $("#tplReset").onclick = () => { me().tpl = {}; me().updated_at = now(); persist(); renderMe(); toast("Templates reset"); };
+  }
+
+  // ---------- apply queue + session ----------
+  const queue = () => store.queue || (store.queue = { ids: [], updated_at: "" });
+  const findAny = (id) => data.jobs.find(j => j.id === id) || (data.missions || []).find(m => m.id === id);
+  const kindOf = (x) => ((data.missions || []).some(m => m.id === x.id) && !data.jobs.some(j => j.id === x.id)) ? "mission" : (x.kind === "mission" ? "mission" : "job");
+  const applicable = (id) => { const x = findAny(id); const it = item(id); return x && !x.closed && (!it || it.status === "saved"); };
+  function queueAdd(ids) {
+    const q = queue();
+    let n = 0;
+    for (const id of ids) if (!q.ids.includes(id) && applicable(id)) { q.ids.push(id); n++; }
+    q.updated_at = now(); persist();
+    if ($("#view-tracker").classList.contains("active")) renderQueue();
+    return n;
+  }
+  function topPicks() {
+    const years = +((data.profile && data.profile.years_experience) ?? 2);
+    const fresh = (x) => !item(x.id) && !x.closed && !queue().ids.includes(x.id);
+    const jobs = data.jobs.filter(j => fresh(j) && j.eligibility === "eligible" && (!j.experience || j.experience.min <= years + 1))
+      .sort((a, b) => b.score - a.score).slice(0, 6);
+    const ms = (data.missions || []).filter(m => fresh(m) && m.quick_win).sort((a, b) => b.score - a.score).slice(0, 10 - jobs.length);
+    return [...jobs, ...ms].map(x => x.id);
+  }
+  function renderQueue() {
+    const q = queue();
+    q.ids = q.ids.filter(applicable);
+    const list = $("#queueList"); list.replaceChildren();
+    $("#queueCount").textContent = t("{n} in queue", { n: q.ids.length });
+    q.ids.forEach((id, i) => {
+      const x = findAny(id);
+      list.append(el("div", { class: "qitem" },
+        el("span", { class: "qnum" }, String(i + 1)),
+        el("span", { class: "grow qtxt", "data-noi18n": "" }, el("b", {}, x.title), " · ", kindOf(x) === "mission" ? (PLATFORM[x.source] || x.company) : x.company),
+        i > 0 ? el("button", { class: "icon-btn tiny-btn", title: "Move up", "aria-label": "Move up", onclick: () => { [q.ids[i - 1], q.ids[i]] = [q.ids[i], q.ids[i - 1]]; q.updated_at = now(); persist(); renderQueue(); } }, "↑") : null,
+        el("button", { class: "icon-btn tiny-btn", title: "Remove", "aria-label": "Remove", onclick: () => { q.ids.splice(i, 1); q.updated_at = now(); persist(); renderQueue(); } }, "✕")));
+    });
+    if (!q.ids.length) list.append(el("p", { class: "small muted" }, "Your queue is empty. Add your saved items or your top 10."));
+    $("#qStart").disabled = !q.ids.length;
+    const miss = missingMe();
+    $("#queueWarn").className = "small " + (miss.length ? "warn-txt" : "muted");
+    $("#queueWarn").textContent = miss.length ? t("Fill in your details in Profile → My details first (missing: {m}).", { m: miss.map(k => t(REQUIRED_ME[k])).join(", ") }) : "";
+  }
+
+  let sess = null; // { ids, i, sent, skipped, channel }
+  function startSession() {
+    const ids = queue().ids.filter(applicable);
+    if (!ids.length) return;
+    sess = { ids, i: 0, sent: 0, skipped: 0, channel: "" };
+    $("#session").hidden = false; document.body.classList.add("noscroll");
+    renderSession();
+  }
+  function endSession() {
+    sess = null; $("#session").hidden = true; document.body.classList.remove("noscroll");
+    if ($("#view-tracker").classList.contains("active")) renderTracker();
+  }
+  function renderSession() {
+    const body = $("#sBody"), bar = $("#sBar2");
+    const total = sess.ids.length;
+    $("#sBar").style.width = Math.round(100 * Math.min(sess.i, total) / total) + "%";
+    if (sess.i >= total) {
+      $("#sProgress").textContent = t("Done");
+      body.replaceChildren(el("div", { class: "dsec done" },
+        el("h2", {}, "🎉 " + t("{n} applications sent", { n: sess.sent })),
+        el("p", {}, t("{s} skipped. They're logged in your table; a ⏰ follow-up reminder appears in {d} days.", { s: sess.skipped, d: FOLLOW_UP_DAYS }))));
+      bar.replaceChildren(el("button", { class: "btn primary", onclick: () => { endSession(); show("tracker"); } }, "📋 See my applications"));
+      return;
+    }
+    const id = sess.ids[sess.i], x = findAny(id), kind = kindOf(x);
+    if (!x) { sess.i++; renderSession(); return; }
+    sess.channel = "";
+    $("#sProgress").textContent = t("{i} / {n}", { i: sess.i + 1, n: total });
+    const msg = el("textarea", { class: "tpl", rows: "11", "aria-label": "Message" });
+    msg.value = fillMessage(x, kind);
+    const fr = isFrenchPosting(x) || x.source === "codeur";
+    const subject = (fr ? "Candidature – " : "Application – ") + x.title;
+    const badges = el("div", { class: "badges" });
+    if (kind === "mission") {
+      if (x.budget) badges.append(el("span", { class: "b money" }, "💶 " + x.budget.label));
+      if (x.quick_win) badges.append(el("span", { class: "b quick" }, "⚡ Quick win"));
+    } else {
+      const [wc, wt] = whereBadge(x); badges.append(el("span", { class: "b " + wc }, wt));
+      if (x.experience) badges.append(el("span", { class: "b exp " + expClass(x.experience) }, expText(x.experience)));
+    }
+    body.replaceChildren(
+      el("div", { class: "dhero" }, el("div", { class: "grow", "data-noi18n": "" },
+        el("h2", { id: "sTitle" }, x.title),
+        el("p", { class: "muted small" }, [kind === "mission" ? (PLATFORM[x.source] || x.company) : x.company, srcName(x), ago(x.posted_at || x.first_seen)].filter(Boolean).join(" · ")))),
+      badges,
+      el("section", { class: "dsec" }, el("h3", {}, kind === "mission" ? "✉️ Your reply" : "✉️ Your message"), missingNote(), msg,
+        kind === "mission" ? el("p", { class: "small muted" }, x.reply_how || "") : null,
+        el("p", { class: "small muted" }, el("a", { href: `#${kind}/${id}`, onclick: (e) => { e.preventDefault(); endSession(); openDetail(kind, id); } }, "See full details"))));
+    const copyOpen = async () => {
+      try { await navigator.clipboard.writeText(msg.value); } catch { msg.select(); }
+      sess.channel = "site";
+      window.open(safeUrl(x.url), "_blank", "noopener");
+      toast("Message copied: paste it on the page that opened");
+    };
+    const mail = x.contact_email ? () => {
+      sess.channel = "email";
+      location.href = `mailto:${x.contact_email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(msg.value)}`;
+    } : null;
+    const applied = () => {
+      setStatus({ ...x, kind }, "applied", { channel: sess.channel || (x.contact_email ? "email" : "site"), message: msg.value });
+      queue().ids = queue().ids.filter(q => q !== id); queue().updated_at = now(); persist();
+      sess.sent++; sess.i++; renderSession(); toast("Logged as applied");
+    };
+    const skip = () => { sess.skipped++; sess.i++; renderSession(); };
+    const notInterested = () => {
+      setStatus({ ...x, kind }, "hidden");
+      queue().ids = queue().ids.filter(q => q !== id); queue().updated_at = now(); persist();
+      sess.skipped++; sess.i++; renderSession();
+    };
+    sess.keys = { c: copyOpen, a: applied, s: skip };
+    bar.replaceChildren(...[
+      el("button", { class: "btn primary", onclick: copyOpen, title: "C" }, "📋 Copy & open posting"),
+      mail ? el("button", { class: "btn", onclick: mail }, "✉️ Send by email") : null,
+      el("button", { class: "btn on", onclick: applied, title: "A" }, "✓ Applied → next"),
+      el("button", { class: "btn ghost", onclick: skip, title: "S" }, "Skip"),
+      el("button", { class: "btn ghost", onclick: notInterested, title: "Not interested", "aria-label": "Not interested" }, "✕")].filter(Boolean));
+    $("#session .sheet").scrollTop = 0;
+  }
+  $("#sClose").onclick = endSession;
+  document.addEventListener("keydown", (e) => {
+    if (!sess || $("#session").hidden) return;
+    if (e.key === "Escape") { endSession(); return; }
+    if (e.target.matches("textarea, input") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const f = sess.keys && sess.keys[e.key.toLowerCase()];
+    if (f) { e.preventDefault(); f(); }
+  });
+  $("#qAddSaved").onclick = () => {
+    const n = queueAdd(Object.entries(store.items).filter(([, it]) => it.status === "saved").map(([id]) => id));
+    toast(t("{n} added to the queue", { n }));
+  };
+  $("#qAddTop").onclick = () => { const n = queueAdd(topPicks()); toast(t("{n} added to the queue", { n })); };
+  $("#qClear").onclick = () => { queue().ids = []; queue().updated_at = now(); persist(); renderQueue(); };
+  $("#qStart").onclick = startSession;
+
   // ---------- tracker view ----------
   const needsFollowUp = (it) => it.status === "applied" && days(it.applied_at) >= FOLLOW_UP_DAYS && (!it.followed_up_at || days(it.followed_up_at) >= FOLLOW_UP_DAYS);
   function updateBadge() {
@@ -577,44 +751,122 @@
     const b = $("#trkBadge"); b.hidden = !n; b.textContent = n;
   }
 
+  function trackerRows() {
+    const byId = Object.fromEntries([...(data.missions || []).map(m => [m.id, m]), ...data.jobs.map(j => [j.id, j])]);
+    return Object.entries(store.items).filter(([, it]) => STATUSES.includes(it.status)).map(([id, it]) => {
+      const live = byId[id];
+      const j = live || it.job || {};
+      const kind = (j.kind || it.job?.kind) === "mission" ? "mission" : "job";
+      const due = it.applied_at ? new Date(new Date(it.applied_at).getTime() + FOLLOW_UP_DAYS * 864e5).toISOString() : "";
+      return { id, it, j, live, kind, due, platform: PLATFORM[j.source || it.job?.source] || j.source || it.job?.source || "" };
+    });
+  }
+  const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString(window.I18N && window.I18N.lang === "fr" ? "fr-FR" : "en-GB", { day: "2-digit", month: "short" }) : "—";
+
   function renderTracker() {
-    const items = Object.entries(store.items).filter(([, it]) => STATUSES.includes(it.status));
+    renderQueue();
+    const rows = trackerRows();
     const pipe = $("#pipeline"); pipe.replaceChildren();
     for (const s of STATUSES) {
-      const n = items.filter(([, it]) => it.status === s).length;
+      const n = rows.filter(r => r.it.status === s).length;
       pipe.append(el("button", { class: trackerFilter === s ? "on" : "", "data-s": s, onclick: () => { trackerFilter = trackerFilter === s ? "" : s; renderTracker(); } }, el("b", {}, String(n)), lab(s)));
     }
+    const applied = rows.filter(r => r.it.status !== "saved");
+    const replied = applied.filter(r => ["interview", "offer", "rejected"].includes(r.it.status)).length;
+    const dueN = rows.filter(r => needsFollowUp(r.it)).length;
+    $("#trkSummary").textContent = t("{a} applications · {i} interviews · response rate {r}% · {d} follow-ups due", {
+      a: applied.length, i: applied.filter(r => ["interview", "offer"].includes(r.it.status)).length,
+      r: applied.length ? Math.round(100 * replied / applied.length) : 0, d: dueN });
+
+    const q = ($("#trkQ").value || "").trim().toLowerCase();
+    const shown = rows.filter(r => (!trackerFilter || r.it.status === trackerFilter)
+      && (prefs.ttype === "all" || (prefs.ttype === "due" ? needsFollowUp(r.it) : r.kind === prefs.ttype))
+      && (!q || [r.j.title, r.j.company, r.platform, r.it.notes].join(" ").toLowerCase().includes(q)));
     const box = $("#tracker"); box.replaceChildren();
-    const shown = items.filter(([, it]) => !trackerFilter || it.status === trackerFilter)
-      .sort(([, a], [, b]) => (needsFollowUp(b) - needsFollowUp(a)) || (b.updated_at || "").localeCompare(a.updated_at || ""));
     if (!shown.length) { box.append(emptyBox("Nothing here yet", "Save ☆ jobs or missions, or mark them applied ✓, and they show up here.")); return; }
-    const byId = Object.fromEntries([...(data.missions || []).map(m => [m.id, m]), ...data.jobs.map(j => [j.id, j])]);
-    for (const [id, it] of shown) {
-      const j = byId[id] || it.job || {};
-      const sel = el("select", { "aria-label": "Status" });
-      for (const s of STATUSES) { const o = el("option", { value: s }, lab(s)); if (s === it.status) o.selected = true; sel.append(o); }
-      sel.onchange = () => { setStatus({ id, ...j }, sel.value); renderTracker(); };
-      const notes = el("textarea", { placeholder: "Notes: contact name, salary discussed, next step…" });
-      notes.value = it.notes || "";
-      notes.onchange = () => { store.items[id].notes = notes.value; store.items[id].updated_at = now(); persist(); };
-      const meta = [j.company, it.applied_at ? "applied " + ago(it.applied_at) : "saved " + ago(it.updated_at), j.salary].filter(Boolean).join(" · ");
-      const kind = (j.kind || it.job?.kind) === "mission" ? "mission" : "job";
-      const live = byId[id];
-      const card = el("article", { class: "card" },
-        kind === "mission" ? el("span", { class: "b cat" }, "💼 Mission") : null,
-        live && live.closed ? el("span", { class: "b bad" }, "🔒 Closed") : null,
-        el("h3", { "data-noi18n": "" }, live
-          ? el("a", { href: `#${kind}/${id}`, onclick: (e) => { e.preventDefault(); openDetail(kind, id); } }, j.title || "(job)")
-          : el("a", { href: safeUrl(j.url), target: "_blank", rel: "noopener" }, j.title || "(job)")),
-        el("p", { class: "meta small muted" }, meta),
-        needsFollowUp(it) ? el("p", { class: "small followup" }, t("⏰ No reply after {d} days — send a short follow-up (or message an engineer there).", { d: Math.floor(days(it.applied_at)) })) : null,
-        el("div", { class: "trk-row" }, sel,
-          el("a", { class: "btn", href: safeUrl(j.url), target: "_blank", rel: "noopener" }, "Open ↗"),
-          needsFollowUp(it) ? el("button", { class: "btn", onclick: () => { store.items[id].followed_up_at = now(); store.items[id].updated_at = now(); persist(); renderTracker(); } }, "Followed up") : null,
-          el("button", { class: "btn hide", title: "Remove from tracker", onclick: () => { setStatus({ id, ...j }, "removed"); renderTracker(); } }, "✕")),
-        notes);
-      box.append(card);
-    }
+    const view = prefs.tview || (matchMedia("(min-width: 900px)").matches ? "table" : "cards");
+    $$("#trkViewSeg button").forEach(b => b.classList.toggle("on", b.dataset.tview === view));
+    if (view === "table") box.append(trackerTable(shown));
+    else shown.sort((a, b) => (needsFollowUp(b.it) - needsFollowUp(a.it)) || (b.it.updated_at || "").localeCompare(a.it.updated_at || ""))
+      .forEach(r => box.append(trackerCard(r)));
+  }
+
+  const titleLink = (r) => r.live
+    ? el("a", { href: `#${r.kind}/${r.id}`, onclick: (e) => { e.preventDefault(); openDetail(r.kind, r.id); } }, r.j.title || "(job)")
+    : el("a", { href: safeUrl(r.j.url), target: "_blank", rel: "noopener" }, r.j.title || "(job)");
+  function statusSelect(r) {
+    const sel = el("select", { "aria-label": "Status" });
+    for (const s of STATUSES) { const o = el("option", { value: s }, lab(s)); if (s === r.it.status) o.selected = true; sel.append(o); }
+    sel.onchange = () => { setStatus({ id: r.id, ...r.j }, sel.value); renderTracker(); };
+    return sel;
+  }
+  function followCell(r) {
+    if (!r.it.applied_at) return "—";
+    if (r.it.followed_up_at) return el("span", { class: "ok-txt" }, "✓ " + fmtDate(r.it.followed_up_at));
+    if (needsFollowUp(r.it)) return el("button", { class: "btn small-btn due", title: "Mark as followed up",
+      onclick: () => { store.items[r.id].followed_up_at = now(); store.items[r.id].updated_at = now(); persist(); renderTracker(); } }, "⏰ " + fmtDate(r.due));
+    return fmtDate(r.due);
+  }
+
+  function trackerTable(rows) {
+    const cols = [
+      ["applied", "Applied on", r => r.it.applied_at || ""], ["title", "Title", r => r.j.title || ""], ["company", "Company", r => r.j.company || ""],
+      ["kind", "Type", r => r.kind], ["platform", "Platform", r => r.platform], ["channel", "Channel", r => r.it.channel || ""],
+      ["status", "Status", r => STATUSES.indexOf(r.it.status)], ["due", "Follow-up", r => r.due], ["notes", "Notes", r => r.it.notes || ""],
+    ];
+    const sk = prefs.tsort || { key: "applied", dir: -1 };
+    const getter = (cols.find(c => c[0] === sk.key) || cols[0])[2];
+    rows.sort((a, b) => { const x = getter(a), y = getter(b); return (x > y ? 1 : x < y ? -1 : 0) * sk.dir; });
+    const head = el("tr", {}, ...cols.map(([k, label]) => el("th", { class: "sortable" + (k === sk.key ? " on" : ""), onclick: () => {
+      prefs.tsort = { key: k, dir: sk.key === k ? -sk.dir : (k === "applied" || k === "due" ? -1 : 1) }; save(PREF_KEY, prefs); renderTracker();
+    } }, label, k === sk.key ? (sk.dir > 0 ? " ▲" : " ▼") : "")));
+    const body = rows.map(r => {
+      const notes = el("input", { type: "text", class: "cell-input", value: r.it.notes || "", "aria-label": "Notes", placeholder: "—" });
+      notes.onchange = () => { store.items[r.id].notes = notes.value; store.items[r.id].updated_at = now(); persist(); };
+      return el("tr", { class: (r.live && r.live.closed ? "closed " : "") + (needsFollowUp(r.it) ? "due" : "") },
+        el("td", { class: "nowrap" }, r.it.applied_at ? fmtDate(r.it.applied_at) : el("span", { class: "muted" }, lab("saved"))),
+        el("td", { class: "title-cell", "data-noi18n": "" }, titleLink(r)),
+        el("td", { "data-noi18n": "" }, r.j.company || ""),
+        el("td", { class: "nowrap" }, r.kind === "mission" ? "💼 Mission" : "🔎 Job"),
+        el("td", { "data-noi18n": "" }, r.platform),
+        el("td", {}, r.it.channel === "email" ? "✉️ Email" : r.it.channel === "site" ? "🌐 Site" : "—"),
+        el("td", {}, statusSelect(r)),
+        el("td", { class: "nowrap" }, followCell(r)),
+        el("td", {}, notes));
+    });
+    return el("div", { class: "table-wrap" }, el("table", { class: "apps" }, el("thead", {}, head), el("tbody", {}, ...body)));
+  }
+
+  function trackerCard(r) {
+    const { id, it, j, live, kind } = r;
+    const notes = el("textarea", { placeholder: "Notes: contact name, salary discussed, next step…" });
+    notes.value = it.notes || "";
+    notes.onchange = () => { store.items[id].notes = notes.value; store.items[id].updated_at = now(); persist(); };
+    const meta = [j.company, it.applied_at ? t("applied {t}", { t: ago(it.applied_at) }) : t("saved {t}", { t: ago(it.updated_at) }), j.salary].filter(Boolean).join(" · ");
+    return el("article", { class: "card" },
+      kind === "mission" ? el("span", { class: "b cat" }, "💼 Mission") : null,
+      live && live.closed ? el("span", { class: "b bad" }, "🔒 Closed") : null,
+      el("h3", { "data-noi18n": "" }, titleLink(r)),
+      el("p", { class: "meta small muted" }, meta),
+      needsFollowUp(it) ? el("p", { class: "small followup" }, t("⏰ No reply after {d} days — send a short follow-up (or message an engineer there).", { d: Math.floor(days(it.applied_at)) })) : null,
+      el("div", { class: "trk-row" }, statusSelect(r),
+        el("a", { class: "btn", href: safeUrl(j.url), target: "_blank", rel: "noopener" }, "Open ↗"),
+        needsFollowUp(it) ? el("button", { class: "btn", onclick: () => { store.items[id].followed_up_at = now(); store.items[id].updated_at = now(); persist(); renderTracker(); } }, "Followed up") : null,
+        el("button", { class: "btn hide", title: "Remove from tracker", onclick: () => { setStatus({ id, ...j }, "removed"); renderTracker(); } }, "✕")),
+      notes);
+  }
+
+  function exportCsv() {
+    const rows = trackerRows().sort((a, b) => (b.it.applied_at || "").localeCompare(a.it.applied_at || ""));
+    const header = ["applied_on", "status", "type", "title", "company", "platform", "channel", "url", "follow_up_due", "followed_up_on", "notes", "message_sent"];
+    const q = (v) => { const s = String(v ?? ""); return /[";\n\r,]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const d = (iso) => (iso ? iso.slice(0, 10) : "");
+    const lines = [header.join(";"), ...rows.map(r => [d(r.it.applied_at), r.it.status, r.kind, r.j.title, r.j.company, r.platform,
+      r.it.channel || "", r.j.url, d(r.due), d(r.it.followed_up_at), r.it.notes, r.it.message].map(q).join(";"))];
+    const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = el("a", { href: URL.createObjectURL(blob), download: `jobseeker-applications-${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.append(a); a.click(); a.remove();
+    toast("Exported");
   }
 
   // ---------- settings ----------
@@ -623,6 +875,7 @@
     $("#gistId").value = sync.gistId || "";
     $("#syncStatus").textContent = sync.token ? (sync.last ? t("Last synced {t}", { t: ago(sync.last) }) : t("Not synced yet")) : t("Sync is off.");
     renderGap();
+    renderMe();
     const p = data.profile || {};
     $("#profile").replaceChildren(el("table", {}, ...[
       ["Lives in", p.home_country], ["Can work in", (p.work_authorization || []).join(", ")],
@@ -660,6 +913,10 @@
   /** Newest edit per job wins. Returns number of entries changed. */
   function mergeInto(incoming) {
     let n = 0;
+    for (const k of ["me", "queue"]) {
+      const a = incoming[k], b = store[k];
+      if (a && (!b || (a.updated_at || "") > (b.updated_at || ""))) { store[k] = a; n++; }
+    }
     for (const [id, it] of Object.entries(incoming.items || {})) {
       const mine = store.items[id];
       if (!mine || (it.updated_at || "") > (mine.updated_at || "")) { store.items[id] = it; n++; }
@@ -735,7 +992,11 @@
 
   async function boot() {
     if (window.I18N) { window.I18N.start(); setLangButton(); }
-    applyTheme(); bindFilters(); updateBadge();
+    applyTheme(); bindFilters(); updateBadge(); bindMe();
+    $$("#trkViewSeg button").forEach(b => b.onclick = () => { prefs.tview = b.dataset.tview; save(PREF_KEY, prefs); renderTracker(); });
+    pillGroup("#trkTypePills", "ttype", "ttype");
+    let tq; $("#trkQ").oninput = () => { clearTimeout(tq); tq = setTimeout(renderTracker, 150); };
+    $("#csvBtn").onclick = exportCsv;
     try {
       const r = await fetch("jobs.json", { cache: "no-cache" });
       data = await r.json();

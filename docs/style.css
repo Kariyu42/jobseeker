@@ -433,3 +433,51 @@ textarea.tpl { font-size: 13.5px; line-height: 1.45; min-height: 170px; }
 ul.tips { margin: 10px 0 0; padding-left: 18px; color: var(--text-2); }
 ul.tips li { margin: 4px 0; }
 .dsec .btns .btn { font-size: 13px; }
+
+/* ---------- apply queue + session ---------- */
+.qhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.qhead h3 { margin: 0; }
+.qlist { display: grid; gap: 6px; margin: 10px 0 4px; max-height: 330px; overflow-y: auto; }
+.qitem { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: 10px; padding: 6px 8px; font-size: 13.5px; min-width: 0; }
+.qtxt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qnum { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-strong); font-size: 12px; font-weight: 700; }
+.icon-btn.tiny-btn { width: 28px; height: 28px; border-radius: 8px; font-size: 13px; flex: none; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.warn-txt { color: var(--warn); } .ok-txt { color: var(--ok); }
+.sprog { flex: 1; height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-left: 6px; }
+.sprog i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+#sBody { padding: 0 16px 16px; display: grid; gap: 12px; flex: 1; }
+.dsec.done { text-align: center; padding: 32px 16px; }
+#session .dbar .btn.on { background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+@media (max-width: 520px) { #session .dbar { flex-wrap: wrap; } #session .dbar .btn.primary { flex-basis: 100%; } }
+
+/* ---------- my details form ---------- */
+.form-grid { display: grid; grid-template-columns: 1fr; gap: 0 14px; }
+@media (min-width: 680px) { .form-grid { grid-template-columns: 1fr 1fr; } .form-grid .wide { grid-column: 1 / -1; } }
+.form-grid input, .tpl-edit textarea { width: 100%; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid transparent; border-radius: 10px; padding: 9px 11px; }
+input[type="email"], input[type="tel"], input[type="url"] { width: 100%; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid transparent; border-radius: 10px; padding: 9px 11px; }
+.tpl-edit { margin-top: 10px; } .tpl-edit summary { cursor: pointer; font-weight: 500; color: var(--text-2); }
+
+/* ---------- applications table ---------- */
+.trk-tools { margin: 4px 0 8px; gap: 8px; }
+.trk-tools .search { min-width: 180px; }
+.small-seg { flex: none; } .small-seg button { padding: 7px 10px; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); max-width: 100%; }
+table.apps { width: 100%; min-width: 900px; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+table.apps th { position: sticky; top: 0; background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; width: auto; white-space: nowrap; padding: 10px 10px; border-bottom: 1px solid var(--border); }
+table.apps th.sortable { cursor: pointer; user-select: none; } table.apps th.on { color: var(--text); }
+table.apps td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+table.apps tr:last-child td { border-bottom: 0; }
+table.apps tr:hover td { background: var(--surface-2); }
+table.apps .title-cell { position: sticky; left: 0; background: var(--surface); max-width: 280px; font-weight: 500; z-index: 1; }
+table.apps tr:hover .title-cell { background: var(--surface-2); }
+table.apps .title-cell a { color: var(--text); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+table.apps .title-cell a:hover { color: var(--accent-strong); text-decoration: underline; }
+table.apps tr.closed td { opacity: .6; }
+table.apps tr.due td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+table.apps select { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 4px 6px; font-size: 13px; }
+.nowrap { white-space: nowrap; }
+.cell-input { width: 100%; min-width: 140px; font: inherit; font-size: 13px; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 4px 6px; }
+.cell-input:focus { background: var(--surface); border-color: var(--accent); outline: none; }
+.btn.small-btn { min-height: 28px; padding: 3px 8px; font-size: 12.5px; }
+.btn.due { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
