@@ -20,6 +20,8 @@ def test_found(text, email):
     "Privacy requests: privacy@acme.io",
     "Our logo: logo@2x.png",
     "Bug reports to support@acme.io",
+    "If you need an accommodation, email reasonable-accommodations@dataiku.com",
+    "Accessibility requests: accessibility@acme.io",
     "We work with john@acme.io on the backend.",  # not an application address, no apply context
     "",
 ])

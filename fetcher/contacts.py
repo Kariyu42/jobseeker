@@ -7,6 +7,7 @@ EMAIL_RE = re.compile(r"(?<![\w.+-])([a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9-]+(?:\.
 GOOD_LOCAL = re.compile(r"^(apply|applications?|jobs?|careers?|career|hiring|hr|talent|recruit\w*|recrutement|rh|"
                         r"candidatures?|emploi|work|join|joinus|join-us|hello|contact)$", re.I)
 BAD_LOCAL = re.compile(r"no-?reply|do-?not-?reply|privacy|gdpr|dpo|support|abuse|security|billing|invoice|legal|press|"
+                       r"accommodat|accessib|disabilit|\bada\b|eeo|benefits|payroll|compliance|"
                        r"unsubscribe|newsletter|sales|marketing|info@?$", re.I)
 CONTEXT_RE = re.compile(
     r"(send|email|e-mail|mail|apply|reach out|contact|write|drop)\b[^.\n]{0,60}$|"
