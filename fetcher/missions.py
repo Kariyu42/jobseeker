@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
+from .contacts import find_contact_email
 from .score import age_days, matched_skills
 
 DEFAULT_INFRA = ["devops", "sysadmin", "server", "serveur", "vps", "docker", "kubernetes", "k8s", "aws",
@@ -172,6 +173,7 @@ def enrich_mission(m: dict, cfg: dict, now: datetime) -> bool:
     m["platform"] = m["source"]
     m["client_country"] = CLIENT_COUNTRY.get(m["source"]) or m.get("location") or "See posting"
     m["reply_how"] = REPLY_HOW.get(m["source"], BOARD_REPLY)
+    m["contact_email"] = find_contact_email(text) or m.get("contact_email")
     m["score"], m["skills"] = mission_score(m, cfg, now)
     return True
 
