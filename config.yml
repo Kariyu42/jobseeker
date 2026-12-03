@@ -41,7 +41,7 @@ skills:
   ci/cd: 2
   github actions: 2
   gitlab: 2
-  jenkins: 1
+  jenkins: 2
   helm: 2
   argocd: 2
   prometheus: 2
@@ -51,6 +51,16 @@ skills:
   go: 1
   observability: 1
   openstack: 1
+  # from your real experience (Ezyness, WWWASTE, EDO)
+  eks: 2
+  ec2: 1
+  s3: 1
+  lambda: 1
+  route 53: 1
+  ibm cloud: 2
+  php: 1
+  javascript: 1
+  agile: 1
 
 # A job is kept only if its title matches one of these (case-insensitive regex).
 title_include:
